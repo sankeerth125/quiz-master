@@ -2,7 +2,8 @@ import { useRoute, Link } from "wouter";
 import { useMockSets, usePurchaseMockSet } from "@/hooks/use-mock-sets"; // Correct hook
 import { useCreateSchedule } from "@/hooks/use-exam";
 import { usePurchaseMockSet as usePurchase } from "@/hooks/use-payments";
-import { Clock, DollarSign, Calendar, Lock } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { Clock, DollarSign, Calendar, Lock, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -17,6 +18,8 @@ export default function NamespaceDetails() {
   const { data: mockSets, isLoading } = useMockSets(namespaceId);
   const { mutate: purchase, isPending: isPurchasing } = usePurchase();
   const { mutate: schedule, isPending: isScheduling } = useCreateSchedule();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   
   const [selectedSet, setSelectedSet] = useState<number | null>(null);
   const [scheduleDate, setScheduleDate] = useState("");
@@ -51,8 +54,21 @@ export default function NamespaceDetails() {
                 {/* Add question count if available */}
               </div>
             </CardContent>
-            <CardFooter className="pt-4 border-t bg-muted/20">
-              {set.price > 0 ? (
+            <CardFooter className="pt-4 border-t bg-muted/20 flex-col gap-2">
+              {isAdmin && (
+                <Button 
+                  variant="outline" 
+                  className="w-full gap-2" 
+                  asChild
+                  data-testid={`button-preview-${set.id}`}
+                >
+                  <Link href={`/admin/mock-set/${set.id}`}>
+                    <Eye className="w-4 h-4" />
+                    Preview Questions
+                  </Link>
+                </Button>
+              )}
+              {set.price > 0 && !isAdmin ? (
                 <Button 
                   className="w-full gap-2" 
                   onClick={() => purchase(set.id)} 
