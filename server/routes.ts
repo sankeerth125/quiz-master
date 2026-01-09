@@ -238,24 +238,37 @@ export async function registerRoutes(
 
   // === Scheduling ===
   app.post(api.schedules.create.path, isAuthenticated, ensureUser, async (req: any, res) => {
-    const input = api.schedules.create.input.parse(req.body);
-    
-    // Verify purchase (admins bypass)
-    if (req.localUser.role !== 'admin') {
-      const purchase = await storage.getPurchase(req.localUser.id, input.mockSetId);
-      if (!purchase) {
-        const mock = await storage.getMockSet(input.mockSetId);
-        if (mock && mock.price > 0) {
-          return res.status(402).json({ message: "Purchase required" });
+    try {
+      const { mockSetId, scheduledAt } = req.body;
+      
+      if (!mockSetId || !scheduledAt) {
+        return res.status(400).json({ message: "mockSetId and scheduledAt are required" });
+      }
+      
+      // Verify purchase (admins bypass)
+      if (req.localUser.role !== 'admin') {
+        const purchase = await storage.getPurchase(req.localUser.id, mockSetId);
+        if (!purchase) {
+          const mock = await storage.getMockSet(mockSetId);
+          if (mock && mock.price > 0) {
+            return res.status(402).json({ message: "Purchase required" });
+          }
         }
       }
-    }
 
-    const schedule = await storage.createSchedule({ 
-      ...input, 
-      userId: req.localUser.id 
-    });
-    res.status(201).json(schedule);
+      const schedule = await storage.createSchedule({ 
+        mockSetId,
+        scheduledAt: new Date(scheduledAt),
+        userId: req.localUser.id 
+      });
+      res.status(201).json(schedule);
+    } catch (err) {
+      console.error('Schedule creation error:', err);
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to create schedule" });
+    }
   });
 
   app.get(api.schedules.list.path, isAuthenticated, ensureUser, async (req: any, res) => {
