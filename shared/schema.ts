@@ -1,18 +1,141 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, real } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// === TABLE DEFINITIONS ===
+
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(), // Maps to Replit username or email
+  email: text("email"), // Optional, from auth provider
+  role: text("role", { enum: ["admin", "user"] }).default("user").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const namespaces = pgTable("namespaces", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export const mockSets = pgTable("mock_sets", {
+  id: serial("id").primaryKey(),
+  namespaceId: integer("namespace_id").references(() => namespaces.id).notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  price: real("price").default(0).notNull(), // 0 for free
+  durationMinutes: integer("duration_minutes").default(60).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const questions = pgTable("questions", {
+  id: serial("id").primaryKey(),
+  mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
+  type: text("type", { enum: ["MCQ", "NAT"] }).notNull(),
+  questionText: text("question_text").notNull(),
+  options: jsonb("options"), // Array of strings for MCQ, null for NAT
+  correctAnswer: text("correct_answer").notNull(), // Store as string even for NAT
+  marks: integer("marks").default(1).notNull(),
+});
+
+export const purchases = pgTable("purchases", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
+  razorpayPaymentId: text("razorpay_payment_id"),
+  amount: real("amount").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const schedules = pgTable("schedules", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  status: text("status", { enum: ["scheduled", "completed", "missed"] }).default("scheduled").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const attempts = pgTable("attempts", {
+  id: serial("id").primaryKey(),
+  scheduleId: integer("schedule_id").references(() => schedules.id).notNull(),
+  startedAt: timestamp("started_at").defaultNow(),
+  endedAt: timestamp("ended_at"),
+  score: real("score").default(0),
+  tabSwitchCount: integer("tab_switch_count").default(0),
+  isSubmitted: boolean("is_submitted").default(false),
+});
+
+export const answers = pgTable("answers", {
+  id: serial("id").primaryKey(),
+  attemptId: integer("attempt_id").references(() => attempts.id).notNull(),
+  questionId: integer("question_id").references(() => questions.id).notNull(),
+  userAnswer: text("user_answer"),
+  isCorrect: boolean("is_correct"),
+});
+
+// === RELATIONS ===
+
+export const usersRelations = relations(users, ({ many }) => ({
+  purchases: many(purchases),
+  schedules: many(schedules),
+}));
+
+export const namespacesRelations = relations(namespaces, ({ one, many }) => ({
+  creator: one(users, { fields: [namespaces.createdBy], references: [users.id] }),
+  mockSets: many(mockSets),
+}));
+
+export const mockSetsRelations = relations(mockSets, ({ one, many }) => ({
+  namespace: one(namespaces, { fields: [mockSets.namespaceId], references: [namespaces.id] }),
+  questions: many(questions),
+}));
+
+export const questionsRelations = relations(questions, ({ one }) => ({
+  mockSet: one(mockSets, { fields: [questions.mockSetId], references: [mockSets.id] }),
+}));
+
+export const schedulesRelations = relations(schedules, ({ one, many }) => ({
+  user: one(users, { fields: [schedules.userId], references: [users.id] }),
+  mockSet: one(mockSets, { fields: [schedules.mockSetId], references: [mockSets.id] }),
+  attempts: many(attempts),
+}));
+
+export const attemptsRelations = relations(attempts, ({ one, many }) => ({
+  schedule: one(schedules, { fields: [attempts.scheduleId], references: [schedules.id] }),
+  answers: many(answers),
+}));
+
+export const answersRelations = relations(answers, ({ one }) => ({
+  attempt: one(attempts, { fields: [answers.attemptId], references: [attempts.id] }),
+  question: one(questions, { fields: [answers.questionId], references: [questions.id] }),
+}));
+
+
+// === BASE SCHEMAS ===
+
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
+export const insertNamespaceSchema = createInsertSchema(namespaces).omit({ id: true, createdAt: true, createdBy: true });
+export const insertMockSetSchema = createInsertSchema(mockSets).omit({ id: true, createdAt: true });
+export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true });
+export const insertPurchaseSchema = createInsertSchema(purchases).omit({ id: true, createdAt: true });
+export const insertScheduleSchema = createInsertSchema(schedules).omit({ id: true, createdAt: true, status: true });
+export const insertAttemptSchema = createInsertSchema(attempts).omit({ id: true, startedAt: true, endedAt: true, score: true, isSubmitted: true });
+export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, isCorrect: true });
+
+
+// === TYPES ===
+
 export type User = typeof users.$inferSelect;
+export type Namespace = typeof namespaces.$inferSelect;
+export type MockSet = typeof mockSets.$inferSelect;
+export type Question = typeof questions.$inferSelect;
+export type Purchase = typeof purchases.$inferSelect;
+export type Schedule = typeof schedules.$inferSelect;
+export type Attempt = typeof attempts.$inferSelect;
+export type Answer = typeof answers.$inferSelect;
+
+export type InsertQuestion = z.infer<typeof insertQuestionSchema>;

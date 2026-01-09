@@ -1,38 +1,199 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { 
+  users, 
+  namespaces, 
+  mockSets, 
+  questions, 
+  purchases, 
+  schedules, 
+  attempts, 
+  answers,
+  type User,
+  type Namespace,
+  type MockSet,
+  type Question,
+  type Purchase,
+  type Schedule,
+  type Attempt,
+  type Answer,
+  type InsertQuestion
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
+  // Namespaces
+  getNamespaces(): Promise<Namespace[]>;
+  getNamespace(id: number): Promise<Namespace | undefined>;
+  createNamespace(data: any): Promise<Namespace>;
+
+  // Mock Sets
+  getMockSets(namespaceId: number): Promise<MockSet[]>;
+  getMockSet(id: number): Promise<MockSet | undefined>;
+  createMockSet(data: any): Promise<MockSet>;
+
+  // Questions
+  getQuestions(mockSetId: number): Promise<Question[]>;
+  createQuestion(data: InsertQuestion): Promise<Question>;
+
+  // Purchases
+  createPurchase(data: any): Promise<Purchase>;
+  getPurchase(userId: number, mockSetId: number): Promise<Purchase | undefined>;
+
+  // Schedules
+  createSchedule(data: any): Promise<Schedule>;
+  getSchedules(userId: number): Promise<(Schedule & { mockSet: MockSet })[]>;
+  getSchedule(id: number): Promise<Schedule | undefined>;
+
+  // Attempts
+  createAttempt(scheduleId: number): Promise<Attempt>;
+  getAttempt(id: number): Promise<Attempt | undefined>;
+  updateAttempt(id: number, data: Partial<Attempt>): Promise<Attempt>;
+  submitAttempt(id: number, score: number): Promise<Attempt>;
+  
+  // Answers
+  saveAnswer(attemptId: number, questionId: number, answer: string, isCorrect: boolean): Promise<void>;
+  
+  // Helpers
   getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createUser(username: string, email: string, role: string): Promise<User>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  // Namespaces
+  async getNamespaces(): Promise<Namespace[]> {
+    return await db.select().from(namespaces);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getNamespace(id: number): Promise<Namespace | undefined> {
+    const [ns] = await db.select().from(namespaces).where(eq(namespaces.id, id));
+    return ns;
   }
 
+  async createNamespace(data: any): Promise<Namespace> {
+    const [ns] = await db.insert(namespaces).values(data).returning();
+    return ns;
+  }
+
+  // Mock Sets
+  async getMockSets(namespaceId: number): Promise<MockSet[]> {
+    return await db.select().from(mockSets).where(eq(mockSets.namespaceId, namespaceId));
+  }
+
+  async getMockSet(id: number): Promise<MockSet | undefined> {
+    const [mock] = await db.select().from(mockSets).where(eq(mockSets.id, id));
+    return mock;
+  }
+
+  async createMockSet(data: any): Promise<MockSet> {
+    const [mock] = await db.insert(mockSets).values(data).returning();
+    return mock;
+  }
+
+  // Questions
+  async getQuestions(mockSetId: number): Promise<Question[]> {
+    return await db.select().from(questions).where(eq(questions.mockSetId, mockSetId));
+  }
+
+  async createQuestion(data: InsertQuestion): Promise<Question> {
+    const [q] = await db.insert(questions).values(data).returning();
+    return q;
+  }
+
+  // Purchases
+  async createPurchase(data: any): Promise<Purchase> {
+    const [purchase] = await db.insert(purchases).values(data).returning();
+    return purchase;
+  }
+
+  async getPurchase(userId: number, mockSetId: number): Promise<Purchase | undefined> {
+    const [purchase] = await db.select().from(purchases)
+      .where(and(eq(purchases.userId, userId), eq(purchases.mockSetId, mockSetId)));
+    return purchase;
+  }
+
+  // Schedules
+  async createSchedule(data: any): Promise<Schedule> {
+    const [schedule] = await db.insert(schedules).values(data).returning();
+    return schedule;
+  }
+
+  async getSchedules(userId: number): Promise<(Schedule & { mockSet: MockSet })[]> {
+    const results = await db.select().from(schedules)
+      .where(eq(schedules.userId, userId))
+      .leftJoin(mockSets, eq(schedules.mockSetId, mockSets.id));
+    
+    return results.map(r => ({ ...r.schedules, mockSet: r.mock_sets! }));
+  }
+
+  async getSchedule(id: number): Promise<Schedule | undefined> {
+    const [schedule] = await db.select().from(schedules).where(eq(schedules.id, id));
+    return schedule;
+  }
+
+  // Attempts
+  async createAttempt(scheduleId: number): Promise<Attempt> {
+    const [attempt] = await db.insert(attempts).values({
+      scheduleId,
+      startedAt: new Date(),
+    }).returning();
+    return attempt;
+  }
+
+  async getAttempt(id: number): Promise<Attempt | undefined> {
+    const [attempt] = await db.select().from(attempts).where(eq(attempts.id, id));
+    return attempt;
+  }
+
+  async updateAttempt(id: number, data: Partial<Attempt>): Promise<Attempt> {
+    const [attempt] = await db.update(attempts)
+      .set(data)
+      .where(eq(attempts.id, id))
+      .returning();
+    return attempt;
+  }
+
+  async submitAttempt(id: number, score: number): Promise<Attempt> {
+    const [attempt] = await db.update(attempts)
+      .set({ 
+        score, 
+        isSubmitted: true, 
+        endedAt: new Date() 
+      })
+      .where(eq(attempts.id, id))
+      .returning();
+    return attempt;
+  }
+
+  // Answers
+  async saveAnswer(attemptId: number, questionId: number, userAnswer: string, isCorrect: boolean): Promise<void> {
+    // Check if answer exists, update or insert
+    const [existing] = await db.select().from(answers)
+      .where(and(eq(answers.attemptId, attemptId), eq(answers.questionId, questionId)));
+
+    if (existing) {
+      await db.update(answers)
+        .set({ userAnswer, isCorrect })
+        .where(eq(answers.id, existing.id));
+    } else {
+      await db.insert(answers).values({
+        attemptId,
+        questionId,
+        userAnswer,
+        isCorrect
+      });
+    }
+  }
+
+  // User Helpers
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+  async createUser(username: string, email: string, role: string): Promise<User> {
+    const [user] = await db.insert(users).values({ username, email, role }).returning();
     return user;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
