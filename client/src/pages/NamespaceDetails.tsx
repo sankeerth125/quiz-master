@@ -27,13 +27,13 @@ export default function NamespaceDetails() {
   if (isLoading) return <div className="p-8">Loading...</div>;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 md:space-y-8">
       <div>
-        <h1 className="text-3xl font-display font-bold">Available Mock Sets</h1>
-        <p className="text-muted-foreground mt-1">Choose a mock set to practice.</p>
+        <h1 className="text-2xl md:text-3xl font-display font-bold">Available Mock Sets</h1>
+        <p className="text-muted-foreground mt-1 text-sm md:text-base">Choose a mock set to practice.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
         {mockSets?.map((set) => (
           <Card key={set.id} className="flex flex-col h-full border-border/50 hover:shadow-lg transition-all duration-300">
             <CardHeader>

@@ -19,13 +19,13 @@ export default function Dashboard() {
   const completedSchedules = schedules?.filter(s => s.status === 'completed') || [];
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 md:space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold">Welcome back, {user?.firstName || user?.email || "User"}</h1>
-          <p className="text-muted-foreground mt-1">Here is an overview of your learning progress.</p>
+          <h1 className="text-2xl md:text-3xl font-display font-bold">Welcome back, {user?.firstName || user?.email || "User"}</h1>
+          <p className="text-muted-foreground mt-1 text-sm md:text-base">Here is an overview of your learning progress.</p>
         </div>
-        <Button asChild>
+        <Button asChild className="w-full sm:w-auto">
           <Link href="/">Browse Exams</Link>
         </Button>
       </div>

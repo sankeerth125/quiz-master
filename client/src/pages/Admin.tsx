@@ -37,11 +37,11 @@ export default function Admin() {
   };
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 md:space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold">Admin Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Manage content, namespaces, and questions.</p>
+          <h1 className="text-2xl md:text-3xl font-display font-bold">Admin Dashboard</h1>
+          <p className="text-muted-foreground mt-1 text-sm md:text-base">Manage content, namespaces, and questions.</p>
         </div>
         
         <Dialog open={open} onOpenChange={setOpen}>
@@ -74,7 +74,7 @@ export default function Admin() {
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
         {isLoading ? (
           <div>Loading...</div>
         ) : namespaces?.map((ns) => (

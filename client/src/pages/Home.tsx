@@ -27,25 +27,24 @@ export default function Home() {
   return (
     <div className="space-y-12">
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-indigo-700 text-primary-foreground p-8 md:p-16 shadow-xl shadow-indigo-500/20">
+      <section className="relative overflow-hidden rounded-2xl md:rounded-3xl bg-gradient-to-br from-primary to-indigo-700 text-primary-foreground p-6 md:p-16 shadow-xl shadow-indigo-500/20">
         <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1557683311-eac922347aa1?w=1200&h=600&fit=crop')] opacity-10 mix-blend-overlay bg-cover bg-center" />
-        {/* Abstract pattern via CSS if preferred over image */}
-        <div className="relative z-10 max-w-2xl space-y-6">
+        <div className="relative z-10 max-w-2xl space-y-4 md:space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-xs font-medium text-white/90">
             <Sparkles className="w-3 h-3" />
             <span>Master your exams today</span>
           </div>
-          <h1 className="text-4xl md:text-6xl font-display font-bold leading-tight">
+          <h1 className="text-2xl sm:text-4xl md:text-6xl font-display font-bold leading-tight">
             Elevate Your Learning Journey
           </h1>
-          <p className="text-lg md:text-xl text-primary-foreground/80 leading-relaxed">
+          <p className="text-sm sm:text-lg md:text-xl text-primary-foreground/80 leading-relaxed">
             Access premium mock tests, practice in real exam conditions, and get detailed analytics to improve your score.
           </p>
-          <div className="flex flex-wrap gap-4 pt-4">
-            <Button size="lg" variant="secondary" className="font-semibold" asChild>
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 md:gap-4 pt-2 md:pt-4">
+            <Button size="default" className="font-semibold w-full sm:w-auto" variant="secondary" asChild>
               <Link href="/dashboard">Get Started</Link>
             </Button>
-            <Button size="lg" variant="outline" className="bg-transparent border-white/30 text-white hover:bg-white/10" asChild>
+            <Button size="default" variant="outline" className="bg-transparent border-white/30 text-white hover:bg-white/10 w-full sm:w-auto" asChild>
               <a href="#categories">Explore Categories</a>
             </Button>
           </div>

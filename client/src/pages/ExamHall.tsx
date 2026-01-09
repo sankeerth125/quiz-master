@@ -141,41 +141,41 @@ export default function ExamHall() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
-      <header className="h-16 border-b flex items-center justify-between px-6 bg-card">
-        <div className="font-display font-bold text-xl">JEE Physics Mock 1</div>
-        <div className="flex items-center gap-6">
-          <div className={`flex items-center gap-2 font-mono font-bold text-xl ${timeLeft < 300 ? 'text-red-500 animate-pulse' : 'text-primary'}`}>
-            <Clock className="w-5 h-5" />
+      <header className="h-14 md:h-16 border-b flex items-center justify-between px-3 md:px-6 bg-card gap-2">
+        <div className="font-display font-bold text-base md:text-xl truncate">Quiz Exam</div>
+        <div className="flex items-center gap-2 md:gap-6">
+          <div className={`flex items-center gap-1 md:gap-2 font-mono font-bold text-base md:text-xl ${timeLeft < 300 ? 'text-red-500 animate-pulse' : 'text-primary'}`}>
+            <Clock className="w-4 h-4 md:w-5 md:h-5" />
             {formatTime(timeLeft)}
           </div>
-          <Button variant="destructive" onClick={() => submitExam(attemptId)}>Submit Exam</Button>
+          <Button variant="destructive" size="sm" className="text-xs md:text-sm" onClick={() => submitExam(attemptId)}>Submit</Button>
         </div>
       </header>
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* Main Question Area */}
-        <main className="flex-1 p-8 overflow-y-auto">
-          <div className="max-w-3xl mx-auto space-y-8">
-             <div className="flex items-center justify-between">
+        <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+          <div className="max-w-3xl mx-auto space-y-6 md:space-y-8">
+             <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="text-sm font-medium text-muted-foreground">Question {currentQIndex + 1} of {questions.length}</div>
                 <div className="bg-secondary px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider">
                   {currentQ.type} • +4 / -1
                 </div>
              </div>
 
-             <div className="text-xl md:text-2xl font-medium leading-relaxed">
+             <div className="text-lg md:text-2xl font-medium leading-relaxed">
                {currentQ.questionText}
              </div>
 
-             <div className="pt-4">
+             <div className="pt-2 md:pt-4">
                {currentQ.type === "MCQ" ? (
-                 <RadioGroup value={answers[currentQ.id] || ""} onValueChange={handleAnswer} className="grid grid-cols-1 gap-4">
+                 <RadioGroup value={answers[currentQ.id] || ""} onValueChange={handleAnswer} className="grid grid-cols-1 gap-3 md:gap-4">
                    {currentQ.options.map((opt: string, idx: number) => (
-                     <div key={idx} className={`flex items-center space-x-3 border p-4 rounded-xl transition-all ${
+                     <div key={idx} className={`flex items-center space-x-3 border p-3 md:p-4 rounded-xl transition-all ${
                        answers[currentQ.id] === opt ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"
                      }`}>
                        <RadioGroupItem value={opt} id={`opt-${idx}`} />
-                       <Label htmlFor={`opt-${idx}`} className="flex-1 cursor-pointer font-medium text-base">{opt}</Label>
+                       <Label htmlFor={`opt-${idx}`} className="flex-1 cursor-pointer font-medium text-sm md:text-base">{opt}</Label>
                        <div className="text-xs font-bold text-muted-foreground bg-muted w-6 h-6 flex items-center justify-center rounded">
                          {String.fromCharCode(65 + idx)}
                        </div>
@@ -190,25 +190,56 @@ export default function ExamHall() {
                      placeholder="Enter numerical value..." 
                      value={answers[currentQ.id] || ""} 
                      onChange={(e) => handleAnswer(e.target.value)}
-                     className="text-lg p-6 max-w-xs"
+                     className="text-base md:text-lg p-4 md:p-6 max-w-xs"
                    />
                  </div>
                )}
              </div>
 
-             <div className="flex justify-between pt-12">
+             {/* Mobile Question Palette */}
+             <div className="lg:hidden pt-4 border-t">
+               <div className="flex items-center gap-2 mb-3 font-bold text-sm">
+                 <LayoutGrid className="w-4 h-4" /> Questions
+               </div>
+               <div className="flex flex-wrap gap-2">
+                 {questions.map((q, idx) => {
+                   const isAnswered = !!answers[q.id];
+                   const isCurrent = currentQIndex === idx;
+                   return (
+                     <button
+                       key={q.id}
+                       onClick={() => setCurrentQIndex(idx)}
+                       className={`
+                         w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs transition-all
+                         ${isCurrent ? "ring-2 ring-primary ring-offset-1" : ""}
+                         ${isAnswered 
+                            ? "bg-primary text-primary-foreground" 
+                            : "bg-white dark:bg-muted border text-muted-foreground"
+                         }
+                       `}
+                     >
+                       {idx + 1}
+                     </button>
+                   );
+                 })}
+               </div>
+             </div>
+
+             <div className="flex justify-between pt-6 md:pt-12">
                <Button 
                  variant="outline" 
+                 size="sm"
                  onClick={() => setCurrentQIndex(prev => Math.max(0, prev - 1))}
                  disabled={currentQIndex === 0}
                >
                  Previous
                </Button>
                <Button 
+                 size="sm"
                  onClick={() => setCurrentQIndex(prev => Math.min(questions.length - 1, prev + 1))}
                  disabled={currentQIndex === questions.length - 1}
                >
-                 Next Question
+                 Next
                </Button>
              </div>
           </div>
