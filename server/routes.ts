@@ -7,6 +7,7 @@ import Razorpay from "razorpay";
 import crypto from "crypto";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { isAuthenticated } from "./replit_integrations/auth";
+import { seed } from "./seed";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -15,6 +16,9 @@ export async function registerRoutes(
   // Auth Setup
   await setupAuth(app);
   registerAuthRoutes(app);
+
+  // Trigger seed on startup (safe to call multiple times)
+  seed().catch(console.error);
 
   // Helper to get local user from Replit Auth user
   const getLocalUser = async (req: any) => {
@@ -26,8 +30,16 @@ export async function registerRoutes(
     if (!user) {
       // Auto-create user on first login
       // For MVP: First user is admin
-      const isFirst = (await db.select().from(users).limit(1)).length === 0;
-      user = await storage.createUser(username, email, isFirst ? "admin" : "user");
+      const allUsers = await db.select().from(users).limit(1);
+      const isFirst = allUsers.length === 0;
+      user = await storage.createUser(username, email || "user@example.com", isFirst ? "admin" : "user");
+    } else if (user.role !== 'admin') {
+      // Safety check: ensure first user is always admin if role was lost or for manual setup
+      const allUsers = await db.select().from(users).limit(2);
+      if (allUsers.length === 1 && allUsers[0].id === user.id) {
+        await storage.ensureAdmin(user.id);
+        user.role = 'admin';
+      }
     }
     return user;
   };

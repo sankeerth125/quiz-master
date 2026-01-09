@@ -56,6 +56,7 @@ export interface IStorage {
   // Helpers
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(username: string, email: string, role: string): Promise<User>;
+  ensureAdmin(userId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -193,6 +194,10 @@ export class DatabaseStorage implements IStorage {
   async createUser(username: string, email: string, role: string): Promise<User> {
     const [user] = await db.insert(users).values({ username, email, role }).returning();
     return user;
+  }
+
+  async ensureAdmin(userId: number): Promise<void> {
+    await db.update(users).set({ role: 'admin' }).where(eq(users.id, userId));
   }
 }
 
