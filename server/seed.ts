@@ -1,24 +1,27 @@
 import { storage } from "./storage";
 import { db } from "./db";
-import { users, namespaces, mockSets, questions } from "@shared/schema";
+import { namespaces, mockSets, questions } from "@shared/schema";
 
 export async function seed() {
-  console.log("Seeding sample data...");
+  console.log("Checking for seed data...");
 
-  // 1. Get or Create Admin User
-  let admin = await storage.getUserByUsername("admin_seed");
-  if (!admin) {
-    admin = await storage.createUser("admin_seed", "admin@seed.com", "admin");
+  // Check if we already have namespaces
+  const existingNamespaces = await storage.getNamespaces();
+  if (existingNamespaces.length > 0) {
+    console.log("Seed data already exists, skipping.");
+    return;
   }
 
-  // 2. Create Sample Namespace
+  console.log("Seeding sample data...");
+
+  // Create Sample Namespace (createdBy will be null for seed data)
   const [ns] = await db.insert(namespaces).values({
     name: "Standard Exams",
     description: "Sample certification tests",
-    createdBy: admin.id
+    createdBy: null
   }).returning();
 
-  // 3. Create 2 Mock Tests
+  // Create 2 Mock Tests
   const [mock1] = await db.insert(mockSets).values({
     namespaceId: ns.id,
     title: "Web Development Basics",
@@ -35,7 +38,7 @@ export async function seed() {
     durationMinutes: 60
   }).returning();
 
-  // 4. Add Questions to Mock 1
+  // Add Questions to Mock 1
   await db.insert(questions).values([
     {
       mockSetId: mock1.id,
@@ -54,7 +57,7 @@ export async function seed() {
     }
   ]);
 
-  // 5. Add Questions to Mock 2
+  // Add Questions to Mock 2
   await db.insert(questions).values([
     {
       mockSetId: mock2.id,

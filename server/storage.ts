@@ -1,5 +1,5 @@
 import { 
-  users, 
+  users,
   namespaces, 
   mockSets, 
   questions, 
@@ -28,6 +28,7 @@ export interface IStorage {
 
   // Mock Sets
   getMockSets(namespaceId: number): Promise<MockSet[]>;
+  getAllMockSets(): Promise<MockSet[]>;
   getMockSet(id: number): Promise<MockSet | undefined>;
   createMockSet(data: any): Promise<MockSet>;
 
@@ -37,11 +38,11 @@ export interface IStorage {
 
   // Purchases
   createPurchase(data: any): Promise<Purchase>;
-  getPurchase(userId: number, mockSetId: number): Promise<Purchase | undefined>;
+  getPurchase(userId: string, mockSetId: number): Promise<Purchase | undefined>;
 
   // Schedules
   createSchedule(data: any): Promise<Schedule>;
-  getSchedules(userId: number): Promise<(Schedule & { mockSet: MockSet })[]>;
+  getSchedules(userId: string): Promise<(Schedule & { mockSet: MockSet })[]>;
   getSchedule(id: number): Promise<Schedule | undefined>;
 
   // Attempts
@@ -52,11 +53,12 @@ export interface IStorage {
   
   // Answers
   saveAnswer(attemptId: number, questionId: number, answer: string, isCorrect: boolean): Promise<void>;
+  getAnswersForAttempt(attemptId: number): Promise<Answer[]>;
   
-  // Helpers
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(username: string, email: string, role: string): Promise<User>;
-  ensureAdmin(userId: number): Promise<void>;
+  // User Helpers
+  getUser(id: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
+  updateUserRole(userId: string, role: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -78,6 +80,10 @@ export class DatabaseStorage implements IStorage {
   // Mock Sets
   async getMockSets(namespaceId: number): Promise<MockSet[]> {
     return await db.select().from(mockSets).where(eq(mockSets.namespaceId, namespaceId));
+  }
+
+  async getAllMockSets(): Promise<MockSet[]> {
+    return await db.select().from(mockSets);
   }
 
   async getMockSet(id: number): Promise<MockSet | undefined> {
@@ -106,7 +112,7 @@ export class DatabaseStorage implements IStorage {
     return purchase;
   }
 
-  async getPurchase(userId: number, mockSetId: number): Promise<Purchase | undefined> {
+  async getPurchase(userId: string, mockSetId: number): Promise<Purchase | undefined> {
     const [purchase] = await db.select().from(purchases)
       .where(and(eq(purchases.userId, userId), eq(purchases.mockSetId, mockSetId)));
     return purchase;
@@ -118,7 +124,7 @@ export class DatabaseStorage implements IStorage {
     return schedule;
   }
 
-  async getSchedules(userId: number): Promise<(Schedule & { mockSet: MockSet })[]> {
+  async getSchedules(userId: string): Promise<(Schedule & { mockSet: MockSet })[]> {
     const results = await db.select().from(schedules)
       .where(eq(schedules.userId, userId))
       .leftJoin(mockSets, eq(schedules.mockSetId, mockSets.id));
@@ -167,7 +173,6 @@ export class DatabaseStorage implements IStorage {
 
   // Answers
   async saveAnswer(attemptId: number, questionId: number, userAnswer: string, isCorrect: boolean): Promise<void> {
-    // Check if answer exists, update or insert
     const [existing] = await db.select().from(answers)
       .where(and(eq(answers.attemptId, attemptId), eq(answers.questionId, questionId)));
 
@@ -185,19 +190,22 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getAnswersForAttempt(attemptId: number): Promise<Answer[]> {
+    return await db.select().from(answers).where(eq(answers.attemptId, attemptId));
+  }
+
   // User Helpers
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
 
-  async createUser(username: string, email: string, role: string): Promise<User> {
-    const [user] = await db.insert(users).values({ username, email, role }).returning();
-    return user;
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
   }
 
-  async ensureAdmin(userId: number): Promise<void> {
-    await db.update(users).set({ role: 'admin' }).where(eq(users.id, userId));
+  async updateUserRole(userId: string, role: string): Promise<void> {
+    await db.update(users).set({ role: role as "admin" | "user" }).where(eq(users.id, userId));
   }
 }
 

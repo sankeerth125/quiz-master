@@ -1,5 +1,5 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
@@ -20,27 +20,23 @@ export async function registerRoutes(
   // Trigger seed on startup (safe to call multiple times)
   seed().catch(console.error);
 
-  // Helper to get local user from Replit Auth user
+  // Helper to get user with role check. Uses Replit Auth user ID (claims.sub)
   const getLocalUser = async (req: any) => {
     if (!req.user?.claims?.sub) return null;
-    const username = req.user.claims.sub; // Using sub as unique ID
-    const email = req.user.claims.email;
+    const userId = req.user.claims.sub;
     
-    let user = await storage.getUserByUsername(username);
-    if (!user) {
-      // Auto-create user on first login
-      // For MVP: First user is admin
-      const allUsers = await db.select().from(users).limit(1);
-      const isFirst = allUsers.length === 0;
-      user = await storage.createUser(username, email || "user@example.com", isFirst ? "admin" : "user");
-    } else if (user.role !== 'admin') {
-      // Safety check: ensure first user is always admin if role was lost or for manual setup
-      const allUsers = await db.select().from(users).limit(2);
-      if (allUsers.length === 1 && allUsers[0].id === user.id) {
-        await storage.ensureAdmin(user.id);
+    // Get user from DB (auth system already upserted them)
+    let user = await storage.getUser(userId);
+    
+    if (user) {
+      // Check if this is the first user and make them admin
+      const allUsers = await storage.getAllUsers();
+      if (allUsers.length === 1 && allUsers[0].id === user.id && user.role !== 'admin') {
+        await storage.updateUserRole(user.id, 'admin');
         user.role = 'admin';
       }
     }
+    
     return user;
   };
 
@@ -62,6 +58,18 @@ export async function registerRoutes(
     }
     next();
   };
+
+  // === Current User with Role ===
+  app.get("/api/me", isAuthenticated, ensureUser, (req: any, res) => {
+    res.json({
+      id: req.localUser.id,
+      email: req.localUser.email,
+      firstName: req.localUser.firstName,
+      lastName: req.localUser.lastName,
+      role: req.localUser.role,
+      profileImageUrl: req.localUser.profileImageUrl
+    });
+  });
 
   // === Namespaces ===
   app.get(api.namespaces.list.path, async (req, res) => {
@@ -115,15 +123,6 @@ export async function registerRoutes(
 
   // === Questions ===
   app.get(api.questions.list.path, async (req, res) => {
-    // Only return questions if admin OR if exam started (handled in exam routes)
-    // Here we assume this is for admin view or public view without answers? 
-    // For MVP: Allow listing but maybe hide answers?
-    // Let's protect this route for admin for now
-    // Actually, exam engine needs to fetch questions. We'll handle that in /api/exam/start.
-    
-    // For admin managing questions:
-    // Check if admin
-    // For MVP let's allow read for now but frontend should hide answers if not admin
     const questions = await storage.getQuestions(Number(req.params.mockSetId));
     res.json(questions);
   });
@@ -142,8 +141,6 @@ export async function registerRoutes(
   });
 
   // === Payments ===
-  // Initialize Razorpay (Test Mode)
-  // For MVP if keys missing, we simulate success
   const razorpay = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET 
     ? new Razorpay({
         key_id: process.env.RAZORPAY_KEY_ID,
@@ -151,7 +148,7 @@ export async function registerRoutes(
       })
     : null;
 
-  app.post(api.payments.createOrder.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.post(api.payments.createOrder.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const { mockSetId } = req.body;
     const mock = await storage.getMockSet(mockSetId);
     if (!mock) return res.status(404).json({ message: "Mock not found" });
@@ -165,7 +162,6 @@ export async function registerRoutes(
 
     // Allow admin to bypass payment (free purchase)
     if (amount === 0 || req.localUser.role === 'admin') {
-      // Free mock or admin bypass
       return res.json({
         orderId: "free_" + Date.now(),
         amount: 0,
@@ -202,7 +198,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post(api.payments.verify.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.post(api.payments.verify.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, mockSetId } = req.body;
     
     // In simulation mode or free mock
@@ -241,17 +237,17 @@ export async function registerRoutes(
   });
 
   // === Scheduling ===
-  app.post(api.schedules.create.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.post(api.schedules.create.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const input = api.schedules.create.input.parse(req.body);
     
-    // Verify purchase
-    const purchase = await storage.getPurchase(req.localUser.id, input.mockSetId);
-    // Allow admin bypass or purchase check
-    if (!purchase && req.localUser.role !== 'admin') {
-      // Check if free?
-      const mock = await storage.getMockSet(input.mockSetId);
-      if (mock && mock.price > 0) {
-        return res.status(402).json({ message: "Purchase required" });
+    // Verify purchase (admins bypass)
+    if (req.localUser.role !== 'admin') {
+      const purchase = await storage.getPurchase(req.localUser.id, input.mockSetId);
+      if (!purchase) {
+        const mock = await storage.getMockSet(input.mockSetId);
+        if (mock && mock.price > 0) {
+          return res.status(402).json({ message: "Purchase required" });
+        }
       }
     }
 
@@ -262,13 +258,13 @@ export async function registerRoutes(
     res.status(201).json(schedule);
   });
 
-  app.get(api.schedules.list.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.get(api.schedules.list.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const schedules = await storage.getSchedules(req.localUser.id);
     res.json(schedules);
   });
 
   // === Exam Engine ===
-  app.post(api.exam.start.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.post(api.exam.start.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const { scheduleId } = req.body;
     const schedule = await storage.getSchedule(scheduleId);
     
@@ -276,21 +272,17 @@ export async function registerRoutes(
       return res.status(403).json({ message: "Invalid schedule" });
     }
 
-    // Check time (MVP: Allow starting within 15 mins of start time?)
-    // For now, strict check: now >= scheduledAt
+    // Check time (allow starting if now >= scheduledAt)
     const now = new Date();
     if (now < new Date(schedule.scheduledAt)) {
       return res.status(403).json({ message: "Exam hasn't started yet" });
     }
 
-    // Check if already attempted?
-    // MVP: Allow restart if not submitted? or create new attempt?
-    // Let's create new attempt
     const attempt = await storage.createAttempt(scheduleId);
     
     // Get questions WITHOUT answers
     const allQuestions = await storage.getQuestions(schedule.mockSetId);
-    const questionsForUser = allQuestions.map(({ correctAnswer, ...q }) => q); // Omit answer
+    const questionsForUser = allQuestions.map(({ correctAnswer, ...q }) => q);
 
     res.json({
       attemptId: attempt.id,
@@ -299,29 +291,21 @@ export async function registerRoutes(
     });
   });
 
-  app.post(api.exam.submitAnswer.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.post(api.exam.submitAnswer.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const { attemptId } = req.params;
     const { questionId, answer } = req.body;
     
-    // Verify attempt belongs to user
     const attempt = await storage.getAttempt(Number(attemptId));
     if (!attempt) return res.status(404).json({ message: "Attempt not found" });
     
     const schedule = await storage.getSchedule(attempt.scheduleId);
     if (schedule?.userId !== req.localUser.id) return res.status(403).json({ message: "Unauthorized" });
 
-    // Calculate correctness
-    // Need to fetch question to check answer
-    // Optimized: Could cache questions or fetch from DB
-    // Since we didn't add getQuestion(id) in storage, lets assume we fetch mock set questions
     const mockQuestions = await storage.getQuestions(schedule.mockSetId);
     const question = mockQuestions.find(q => q.id === questionId);
     
     let isCorrect = false;
     if (question) {
-        // Simple string comparison for MVP. 
-        // For MCQ: answer is option ID or text.
-        // For NAT: exact match or range. MVP: Exact string match.
         isCorrect = question.correctAnswer === answer;
     }
 
@@ -329,7 +313,7 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
-  app.post(api.exam.updateProctoring.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.post(api.exam.updateProctoring.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const { attemptId } = req.params;
     const { action } = req.body;
 
@@ -340,9 +324,6 @@ export async function registerRoutes(
             await storage.updateAttempt(Number(attemptId), { tabSwitchCount: newCount });
             
             if (newCount > 3) {
-                 // Auto submit
-                 // Calculate score... handled in submit route
-                 // Call submit logic here or tell frontend to submit
                  return res.json({ warningCount: newCount, autoSubmitted: true });
             }
             return res.json({ warningCount: newCount, autoSubmitted: false });
@@ -351,16 +332,17 @@ export async function registerRoutes(
     res.json({ warningCount: 0, autoSubmitted: false });
   });
 
-  app.post(api.exam.submit.path, isAuthenticated, ensureUser, async (req, res) => {
+  app.post(api.exam.submit.path, isAuthenticated, ensureUser, async (req: any, res) => {
      const { attemptId } = req.params;
-     // Calculate final score
-     // Get all answers for attempt
-     // Since we save isCorrect on saveAnswer, we can just sum it up
      
-     // Note: Drizzle doesn't have easy sum/count in storage interface unless we add it
-     // For MVP, simple query:
-     const userAnswers = await db.select().from(answers).where(eq(answers.attemptId, Number(attemptId)));
-     const questionsList = await storage.getQuestions((await storage.getSchedule((await storage.getAttempt(Number(attemptId)))!.scheduleId))!.mockSetId);
+     const attempt = await storage.getAttempt(Number(attemptId));
+     if (!attempt) return res.status(404).json({ message: "Attempt not found" });
+     
+     const schedule = await storage.getSchedule(attempt.scheduleId);
+     if (!schedule) return res.status(404).json({ message: "Schedule not found" });
+     
+     const userAnswers = await storage.getAnswersForAttempt(Number(attemptId));
+     const questionsList = await storage.getQuestions(schedule.mockSetId);
      
      let score = 0;
      let correctCount = 0;
@@ -381,44 +363,6 @@ export async function registerRoutes(
          correctAnswers: correctCount 
      });
   });
-  
-  // SEED DATA ROUTE (For Dev/MVP)
-  app.post("/api/seed", async (req, res) => {
-     // Check if users exist
-     if ((await storage.getNamespaces()).length > 0) return res.json({ message: "Already seeded" });
-
-     // Create admin (handled in getLocalUser if logged in, but here for manual seed)
-     // Create a Namespace
-     // We need a user ID for createdBy. 
-     // Let's assume the requester is admin.
-     
-     // Better: Just check empty DB and seed a default flow
-     // We can't easily seed users since it relies on auth provider ID.
-     // But we can seed public data.
-     
-     // Actually, let's just create a sample namespace and mock set if user is admin
-     // Skipping auto-seed on route. Using seed script pattern instead? 
-     // Replit template guideline says: "Call seed function at app startup"
-     res.json({ message: "Seed endpoint hit" });
-  });
-  
-  // Seed function called on startup
-  seedDatabase();
 
   return httpServer;
-}
-
-// Simple seed function
-async function seedDatabase() {
-    try {
-      const namespaces = await storage.getNamespaces();
-      if (namespaces.length === 0) {
-        // Create dummy namespace user for creator? 
-        // Can't create user without auth ID effectively. 
-        // We'll wait for first login to be admin.
-        console.log("Database empty, waiting for admin login to create content.");
-      }
-    } catch (e) {
-      console.error("Seed check failed:", e);
-    }
 }

@@ -1,24 +1,18 @@
 export * from "./models/auth";
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, real } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, real, varchar } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { users } from "./models/auth";
 
 // === TABLE DEFINITIONS ===
-
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(), // Maps to Replit username or email
-  email: text("email"), // Optional, from auth provider
-  role: text("role", { enum: ["admin", "user"] }).default("user").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-});
+// Note: users table is defined in ./models/auth.ts and exported from there
 
 export const namespaces = pgTable("namespaces", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
-  createdBy: integer("created_by").references(() => users.id),
+  createdBy: varchar("created_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -44,7 +38,7 @@ export const questions = pgTable("questions", {
 
 export const purchases = pgTable("purchases", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
   mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
   razorpayPaymentId: text("razorpay_payment_id"),
   amount: real("amount").notNull(),
@@ -53,7 +47,7 @@ export const purchases = pgTable("purchases", {
 
 export const schedules = pgTable("schedules", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
   mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
   scheduledAt: timestamp("scheduled_at").notNull(),
   status: text("status", { enum: ["scheduled", "completed", "missed"] }).default("scheduled").notNull(),
@@ -99,6 +93,11 @@ export const questionsRelations = relations(questions, ({ one }) => ({
   mockSet: one(mockSets, { fields: [questions.mockSetId], references: [mockSets.id] }),
 }));
 
+export const purchasesRelations = relations(purchases, ({ one }) => ({
+  user: one(users, { fields: [purchases.userId], references: [users.id] }),
+  mockSet: one(mockSets, { fields: [purchases.mockSetId], references: [mockSets.id] }),
+}));
+
 export const schedulesRelations = relations(schedules, ({ one, many }) => ({
   user: one(users, { fields: [schedules.userId], references: [users.id] }),
   mockSet: one(mockSets, { fields: [schedules.mockSetId], references: [mockSets.id] }),
@@ -118,7 +117,6 @@ export const answersRelations = relations(answers, ({ one }) => ({
 
 // === BASE SCHEMAS ===
 
-export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertNamespaceSchema = createInsertSchema(namespaces).omit({ id: true, createdAt: true, createdBy: true });
 export const insertMockSetSchema = createInsertSchema(mockSets).omit({ id: true, createdAt: true });
 export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true });
@@ -129,8 +127,7 @@ export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, i
 
 
 // === TYPES ===
-
-export type User = typeof users.$inferSelect;
+// User type is exported from ./models/auth.ts
 export type Namespace = typeof namespaces.$inferSelect;
 export type MockSet = typeof mockSets.$inferSelect;
 export type Question = typeof questions.$inferSelect;

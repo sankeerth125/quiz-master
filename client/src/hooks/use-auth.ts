@@ -1,20 +1,38 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
 
-async function fetchUser(): Promise<User | null> {
-  const response = await fetch("/api/auth/user", {
+interface UserWithRole extends User {
+  role: "admin" | "user";
+}
+
+async function fetchUser(): Promise<UserWithRole | null> {
+  // First check if authenticated via auth endpoint
+  const authResponse = await fetch("/api/auth/user", {
     credentials: "include",
   });
 
-  if (response.status === 401) {
+  if (authResponse.status === 401) {
     return null;
   }
 
-  if (!response.ok) {
-    throw new Error(`${response.status}: ${response.statusText}`);
+  if (!authResponse.ok) {
+    throw new Error(`${authResponse.status}: ${authResponse.statusText}`);
   }
 
-  return response.json();
+  // Now get user with role from /api/me
+  const meResponse = await fetch("/api/me", {
+    credentials: "include",
+  });
+
+  if (meResponse.status === 401) {
+    return null;
+  }
+
+  if (!meResponse.ok) {
+    throw new Error(`${meResponse.status}: ${meResponse.statusText}`);
+  }
+
+  return meResponse.json();
 }
 
 async function logout(): Promise<void> {
@@ -23,8 +41,8 @@ async function logout(): Promise<void> {
 
 export function useAuth() {
   const queryClient = useQueryClient();
-  const { data: user, isLoading } = useQuery<User | null>({
-    queryKey: ["/api/auth/user"],
+  const { data: user, isLoading } = useQuery<UserWithRole | null>({
+    queryKey: ["/api/me"],
     queryFn: fetchUser,
     retry: false,
     staleTime: 1000 * 60 * 5, // 5 minutes
@@ -33,7 +51,7 @@ export function useAuth() {
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => {
-      queryClient.setQueryData(["/api/auth/user"], null);
+      queryClient.setQueryData(["/api/me"], null);
     },
   });
 
