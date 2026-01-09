@@ -151,8 +151,9 @@ export async function registerRoutes(
     const amount = mock.price * 100; // in paise
     const currency = "INR";
 
-    if (amount === 0) {
-      // Free mock
+    // Allow admin to bypass payment (free purchase)
+    if (amount === 0 || req.localUser.role === 'admin') {
+      // Free mock or admin bypass
       return res.json({
         orderId: "free_" + Date.now(),
         amount: 0,
@@ -233,7 +234,8 @@ export async function registerRoutes(
     
     // Verify purchase
     const purchase = await storage.getPurchase(req.localUser.id, input.mockSetId);
-    if (!purchase) {
+    // Allow admin bypass or purchase check
+    if (!purchase && req.localUser.role !== 'admin') {
       // Check if free?
       const mock = await storage.getMockSet(input.mockSetId);
       if (mock && mock.price > 0) {
