@@ -22,7 +22,7 @@ export default function Dashboard() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-display font-bold">Welcome back, {user?.firstName || user?.username}</h1>
+          <h1 className="text-3xl font-display font-bold">Welcome back, {user?.firstName || user?.email || "User"}</h1>
           <p className="text-muted-foreground mt-1">Here is an overview of your learning progress.</p>
         </div>
         <Button asChild>

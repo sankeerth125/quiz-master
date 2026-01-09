@@ -67,11 +67,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Avatar className="h-9 w-9 border border-border">
                 <AvatarImage src={user.profileImageUrl || undefined} />
                 <AvatarFallback className="bg-primary/10 text-primary">
-                  {user.username.slice(0, 2).toUpperCase()}
+                  {(user.firstName || user.email || "U").slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{user.username}</p>
+                <p className="text-sm font-medium truncate">{user.firstName || user.email}</p>
                 <p className="text-xs text-muted-foreground truncate capitalize">{user.role}</p>
               </div>
             </div>
