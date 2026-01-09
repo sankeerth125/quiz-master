@@ -44,6 +44,7 @@ export interface IStorage {
   createSchedule(data: any): Promise<Schedule>;
   getSchedules(userId: string): Promise<(Schedule & { mockSet: MockSet })[]>;
   getSchedule(id: number): Promise<Schedule | undefined>;
+  updateScheduleStatus(id: number, status: "scheduled" | "completed" | "missed"): Promise<void>;
 
   // Attempts
   createAttempt(scheduleId: number): Promise<Attempt>;
@@ -59,6 +60,17 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getAllUsers(): Promise<User[]>;
   updateUserRole(userId: string, role: string): Promise<void>;
+
+  // Results
+  getResults(userId: string): Promise<Array<{
+    scheduleId: number;
+    mockSetTitle: string;
+    mockSetId: number;
+    completedAt: string;
+    score: number;
+    totalQuestions: number;
+    durationMinutes: number;
+  }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -137,6 +149,10 @@ export class DatabaseStorage implements IStorage {
     return schedule;
   }
 
+  async updateScheduleStatus(id: number, status: "scheduled" | "completed" | "missed"): Promise<void> {
+    await db.update(schedules).set({ status }).where(eq(schedules.id, id));
+  }
+
   // Attempts
   async createAttempt(scheduleId: number): Promise<Attempt> {
     const [attempt] = await db.insert(attempts).values({
@@ -206,6 +222,40 @@ export class DatabaseStorage implements IStorage {
 
   async updateUserRole(userId: string, role: string): Promise<void> {
     await db.update(users).set({ role: role as "admin" | "user" }).where(eq(users.id, userId));
+  }
+
+  // Results
+  async getResults(userId: string): Promise<Array<{
+    scheduleId: number;
+    mockSetTitle: string;
+    mockSetId: number;
+    completedAt: string;
+    score: number;
+    totalQuestions: number;
+    durationMinutes: number;
+  }>> {
+    const completedSchedules = await db.select().from(schedules)
+      .where(and(eq(schedules.userId, userId), eq(schedules.status, "completed")))
+      .leftJoin(mockSets, eq(schedules.mockSetId, mockSets.id))
+      .leftJoin(attempts, eq(attempts.scheduleId, schedules.id));
+
+    const results = await Promise.all(completedSchedules.map(async (row) => {
+      const mockSet = row.mock_sets!;
+      const attempt = row.attempts;
+      const questionCount = await db.select().from(questions).where(eq(questions.mockSetId, mockSet.id));
+      
+      return {
+        scheduleId: row.schedules.id,
+        mockSetTitle: mockSet.title,
+        mockSetId: mockSet.id,
+        completedAt: attempt?.endedAt?.toISOString() || row.schedules.scheduledAt.toISOString(),
+        score: attempt?.score || 0,
+        totalQuestions: questionCount.length,
+        durationMinutes: mockSet.durationMinutes,
+      };
+    }));
+
+    return results;
   }
 }
 

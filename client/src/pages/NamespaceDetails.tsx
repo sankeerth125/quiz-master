@@ -1,12 +1,12 @@
-import { useRoute, Link } from "wouter";
-import { useMockSets, usePurchaseMockSet } from "@/hooks/use-mock-sets"; // Correct hook
-import { useCreateSchedule } from "@/hooks/use-exam";
+import { useRoute, Link, useLocation } from "wouter";
+import { useMockSets, usePurchaseMockSet } from "@/hooks/use-mock-sets";
+import { useCreateSchedule, useStartExam } from "@/hooks/use-exam";
 import { usePurchaseMockSet as usePurchase } from "@/hooks/use-payments";
 import { useAuth } from "@/hooks/use-auth";
-import { Clock, DollarSign, Calendar, Lock, Eye } from "lucide-react";
+import { Clock, Calendar, Lock, Eye, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
@@ -14,15 +14,53 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function NamespaceDetails() {
   const [, params] = useRoute("/namespace/:id");
+  const [, setLocation] = useLocation();
   const namespaceId = parseInt(params?.id || "0");
   const { data: mockSets, isLoading } = useMockSets(namespaceId);
   const { mutate: purchase, isPending: isPurchasing } = usePurchase();
   const { mutate: schedule, isPending: isScheduling } = useCreateSchedule();
+  const { mutate: startExam, isPending: isStarting } = useStartExam();
   const { user } = useAuth();
+  const { toast } = useToast();
   const isAdmin = user?.role === "admin";
   
-  const [selectedSet, setSelectedSet] = useState<number | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedMockSet, setSelectedMockSet] = useState<any>(null);
   const [scheduleDate, setScheduleDate] = useState("");
+
+  const openScheduleDialog = (mockSet: any) => {
+    setSelectedMockSet(mockSet);
+    setScheduleDate("");
+    setDialogOpen(true);
+  };
+
+  const handleSchedule = () => {
+    if (!selectedMockSet || !scheduleDate) return;
+    schedule({ 
+      mockSetId: selectedMockSet.id, 
+      scheduledAt: new Date(scheduleDate).toISOString() 
+    }, {
+      onSuccess: () => {
+        setDialogOpen(false);
+        setScheduleDate("");
+        toast({ title: "Scheduled!", description: "Go to Dashboard to start when ready." });
+      }
+    });
+  };
+
+  const handleStartNow = () => {
+    if (!selectedMockSet) return;
+    const now = new Date();
+    schedule({ 
+      mockSetId: selectedMockSet.id, 
+      scheduledAt: now.toISOString() 
+    }, {
+      onSuccess: (data) => {
+        setDialogOpen(false);
+        startExam(data.id);
+      }
+    });
+  };
 
   if (isLoading) return <div className="p-8">Loading...</div>;
 
@@ -78,50 +116,72 @@ export default function NamespaceDetails() {
                   {isPurchasing ? "Processing..." : `Unlock for $${set.price}`}
                 </Button>
               ) : (
-                <Dialog>
-                  <DialogTrigger asChild>
-                     <Button className="w-full gap-2" variant="default">
-                       <Calendar className="w-4 h-4" />
-                       Schedule Now
-                     </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Schedule Exam</DialogTitle>
-                      <DialogDescription>
-                        Choose a time to take <strong>{set.title}</strong>.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="date">Date & Time</Label>
-                        <Input
-                          id="date"
-                          type="datetime-local"
-                          value={scheduleDate}
-                          onChange={(e) => setScheduleDate(e.target.value)}
-                          min={new Date().toISOString().slice(0, 16)}
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button 
-                        onClick={() => schedule({ 
-                          mockSetId: set.id, 
-                          scheduledAt: new Date(scheduleDate).toISOString() 
-                        })}
-                        disabled={!scheduleDate || isScheduling}
-                      >
-                        {isScheduling ? "Scheduling..." : "Confirm Schedule"}
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
+                <Button 
+                  className="w-full gap-2" 
+                  variant="default"
+                  onClick={() => openScheduleDialog(set)}
+                >
+                  <Calendar className="w-4 h-4" />
+                  Schedule / Start
+                </Button>
               )}
             </CardFooter>
           </Card>
         ))}
       </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Schedule or Start Exam</DialogTitle>
+            <DialogDescription>
+              {selectedMockSet && <>Choose when to take <strong>{selectedMockSet.title}</strong>.</>}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <Button 
+              onClick={handleStartNow} 
+              disabled={isScheduling || isStarting}
+              className="w-full gap-2"
+              data-testid="button-start-now"
+            >
+              <Play className="w-4 h-4" />
+              {isStarting ? "Starting..." : "Start Now"}
+            </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">Or schedule for later</span>
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="date">Date & Time</Label>
+              <Input
+                id="date"
+                type="datetime-local"
+                value={scheduleDate}
+                onChange={(e) => setScheduleDate(e.target.value)}
+                min={new Date().toISOString().slice(0, 16)}
+                data-testid="input-schedule-datetime"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              onClick={handleSchedule}
+              disabled={!scheduleDate || isScheduling}
+              variant="outline"
+              data-testid="button-confirm-schedule"
+            >
+              {isScheduling ? "Scheduling..." : "Schedule for Later"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -276,6 +276,17 @@ export async function registerRoutes(
     res.json(schedules);
   });
 
+  // === Results ===
+  app.get(api.results.list.path, isAuthenticated, ensureUser, async (req: any, res) => {
+    try {
+      const results = await storage.getResults(req.localUser.id);
+      res.json(results);
+    } catch (err) {
+      console.error('Results fetch error:', err);
+      res.status(500).json({ message: "Failed to fetch results" });
+    }
+  });
+
   // === Exam Engine ===
   app.post(api.exam.start.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const { scheduleId } = req.body;
@@ -291,6 +302,7 @@ export async function registerRoutes(
       return res.status(403).json({ message: "Exam hasn't started yet" });
     }
 
+    const mockSet = await storage.getMockSet(schedule.mockSetId);
     const attempt = await storage.createAttempt(scheduleId);
     
     // Get questions WITHOUT answers
@@ -300,7 +312,8 @@ export async function registerRoutes(
     res.json({
       attemptId: attempt.id,
       questions: questionsForUser,
-      startedAt: attempt.startedAt?.toISOString()
+      startedAt: attempt.startedAt?.toISOString(),
+      durationMinutes: mockSet?.durationMinutes || 45
     });
   });
 
@@ -346,35 +359,47 @@ export async function registerRoutes(
   });
 
   app.post(api.exam.submit.path, isAuthenticated, ensureUser, async (req: any, res) => {
-     const { attemptId } = req.params;
-     
-     const attempt = await storage.getAttempt(Number(attemptId));
-     if (!attempt) return res.status(404).json({ message: "Attempt not found" });
-     
-     const schedule = await storage.getSchedule(attempt.scheduleId);
-     if (!schedule) return res.status(404).json({ message: "Schedule not found" });
-     
-     const userAnswers = await storage.getAnswersForAttempt(Number(attemptId));
-     const questionsList = await storage.getQuestions(schedule.mockSetId);
-     
-     let score = 0;
-     let correctCount = 0;
-     
-     userAnswers.forEach(ans => {
-         if (ans.isCorrect) {
-             const q = questionsList.find(q => q.id === ans.questionId);
-             score += q?.marks || 1;
-             correctCount++;
-         }
-     });
+     try {
+       const { attemptId } = req.params;
+       
+       const attempt = await storage.getAttempt(Number(attemptId));
+       if (!attempt) return res.status(404).json({ message: "Attempt not found" });
+       
+       // Check if already submitted
+       if (attempt.isSubmitted) {
+         return res.status(400).json({ message: "Exam already submitted" });
+       }
+       
+       const schedule = await storage.getSchedule(attempt.scheduleId);
+       if (!schedule) return res.status(404).json({ message: "Schedule not found" });
+       
+       const userAnswers = await storage.getAnswersForAttempt(Number(attemptId));
+       const questionsList = await storage.getQuestions(schedule.mockSetId);
+       
+       let score = 0;
+       let correctCount = 0;
+       
+       userAnswers.forEach(ans => {
+           if (ans.isCorrect) {
+               const q = questionsList.find(q => q.id === ans.questionId);
+               score += q?.marks || 1;
+               correctCount++;
+           }
+       });
 
-     await storage.submitAttempt(Number(attemptId), score);
-     
-     res.json({ 
-         score, 
-         totalQuestions: questionsList.length, 
-         correctAnswers: correctCount 
-     });
+       // Submit attempt and update schedule status
+       await storage.submitAttempt(Number(attemptId), score);
+       await storage.updateScheduleStatus(schedule.id, "completed");
+       
+       res.json({ 
+           score, 
+           totalQuestions: questionsList.length, 
+           correctAnswers: correctCount 
+       });
+     } catch (err) {
+       console.error('Exam submit error:', err);
+       res.status(500).json({ message: "Failed to submit exam" });
+     }
   });
 
   return httpServer;

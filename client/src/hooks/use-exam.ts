@@ -18,6 +18,19 @@ export function useSchedules() {
   });
 }
 
+// --- Results ---
+
+export function useResults() {
+  return useQuery({
+    queryKey: [api.results.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.results.list.path, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch results");
+      return api.results.list.responses[200].parse(await res.json());
+    },
+  });
+}
+
 export function useCreateSchedule() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -40,7 +53,6 @@ export function useCreateSchedule() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.schedules.list.path] });
-      toast({ title: "Success", description: "Exam scheduled successfully" });
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -70,6 +82,11 @@ export function useStartExam() {
       return api.exam.start.responses[200].parse(await res.json());
     },
     onSuccess: (data) => {
+      sessionStorage.setItem(`exam_${data.attemptId}`, JSON.stringify({
+        questions: data.questions,
+        startedAt: data.startedAt,
+        durationMinutes: data.durationMinutes || 45,
+      }));
       toast({ title: "Exam Started", description: "Good luck!" });
       setLocation(`/exam/${data.attemptId}`);
     },

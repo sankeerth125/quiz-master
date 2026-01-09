@@ -35,19 +35,29 @@ export default function ExamHall() {
   const [showWarning, setShowWarning] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
-  // Fetch Questions (Using simple fetch for MVP to avoid complex query setup in generated code)
-  // In production, this would be a proper useQuery hook
+  // Load questions from session storage (stored by useStartExam)
   useEffect(() => {
-    // Simulated fetch of questions for the attempt
-    // In reality, we might need an endpoint like GET /api/exam/:attemptId/questions
-    // Or we use the data returned from startExam (but that's lost on refresh)
-    // For this MVP, we will fetch the SCHEDULE linked to the attempt to get mockSet, then fetch questions
-    // This is a bit roundabout. Let's rely on user not refreshing for the MVP 
-    // OR just fetch questions for the underlying mockSet if we had the ID.
-    // Let's assume we have questions in localStorage or similar for robustness, 
-    // but for code generation constraints, I'll fetch questions using a direct fetch if not present.
-    // NOTE: This part requires backend support we might have skipped.
-    // Ideally: GET /api/attempts/:id -> returns mockSetId -> GET questions
+    const storedData = sessionStorage.getItem(`exam_${attemptId}`);
+    if (storedData) {
+      try {
+        const parsed = JSON.parse(storedData);
+        if (parsed.questions && parsed.questions.length > 0) {
+          setQuestions(parsed.questions);
+          const durationMins = parsed.durationMinutes || 45;
+          if (parsed.startedAt) {
+            const startTime = new Date(parsed.startedAt).getTime();
+            const now = Date.now();
+            const elapsed = Math.floor((now - startTime) / 1000);
+            const duration = durationMins * 60;
+            setTimeLeft(Math.max(0, duration - elapsed));
+          } else {
+            setTimeLeft(durationMins * 60);
+          }
+        }
+      } catch (e) {
+        console.error("Failed to parse exam data:", e);
+      }
+    }
   }, [attemptId]);
 
   // Timer
@@ -89,23 +99,28 @@ export default function ExamHall() {
     document.documentElement.requestFullscreen().then(() => setIsFullScreen(true)).catch(console.error);
   };
 
-  // Mock data loader for visual demo if API not fully wired for questions on refresh
-  // This ensures the UI renders something beautiful even if the complex data dependency chain breaks
-  useEffect(() => {
-    // In a real app, this data comes from the `startExam` response
-    // For generation safety, I'm setting dummy data if empty so you see the UI
-    if (questions.length === 0) {
-      setQuestions([
-        { id: 1, type: "MCQ", questionText: "What is the acceleration due to gravity on Earth?", options: ["9.8 m/s²", "10 m/s²", "8.9 m/s²", "9.2 m/s²"] },
-        { id: 2, type: "NAT", questionText: "Calculate the value of Pi up to 2 decimal places.", options: null },
-        { id: 3, type: "MCQ", questionText: "Which law states that for every action there is an equal and opposite reaction?", options: ["Newton's 1st Law", "Newton's 2nd Law", "Newton's 3rd Law", "Law of Inertia"] },
-      ]);
-    }
-  }, []);
 
   const currentQ = questions[currentQIndex];
 
+  // Show loading if no questions yet
+  if (questions.length === 0 && !isFullScreen) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <Card className="max-w-md w-full p-8 text-center space-y-6">
+          <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto text-primary">
+            <Clock className="w-8 h-8 animate-spin" />
+          </div>
+          <h1 className="text-2xl font-bold font-display">Loading Exam...</h1>
+          <p className="text-muted-foreground">
+            Please wait while we load your exam questions.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
   const handleAnswer = (val: string) => {
+    if (!currentQ) return;
     setAnswers(prev => ({ ...prev, [currentQ.id]: val }));
     submitAnswer({ attemptId, questionId: currentQ.id, answer: val });
   };

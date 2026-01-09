@@ -1,22 +1,27 @@
-import { useSchedules } from "@/hooks/use-exam";
+import { useSchedules, useResults } from "@/hooks/use-exam";
 import { useAuth } from "@/hooks/use-auth";
 import { Link } from "wouter";
-import { Clock, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
+import { Clock, Calendar, CheckCircle2, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { useStartExam } from "@/hooks/use-exam";
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { data: schedules, isLoading } = useSchedules();
+  const { data: results, isLoading: isLoadingResults } = useResults();
   const { mutate: startExam, isPending: isStarting } = useStartExam();
 
   if (isLoading) return <div className="p-8">Loading dashboard...</div>;
 
   const upcomingSchedules = schedules?.filter(s => s.status === 'scheduled') || [];
-  const completedSchedules = schedules?.filter(s => s.status === 'completed') || [];
+  const completedCount = results?.length || 0;
+  const averageScore = results && results.length > 0
+    ? Math.round(results.reduce((sum, r) => sum + (r.score / r.totalQuestions) * 100, 0) / results.length)
+    : 0;
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -45,16 +50,15 @@ export default function Dashboard() {
             <CardTitle className="text-lg font-medium text-muted-foreground">Completed Tests</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold font-display text-foreground">{completedSchedules.length}</div>
+            <div className="text-4xl font-bold font-display text-foreground">{completedCount}</div>
           </CardContent>
         </Card>
-        {/* Placeholder for average score if we had it easily accessible */}
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-medium text-muted-foreground">Learning Streak</CardTitle>
+            <CardTitle className="text-lg font-medium text-muted-foreground">Average Score</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold font-display text-foreground">3 Days</div>
+            <div className="text-4xl font-bold font-display text-foreground">{averageScore}%</div>
           </CardContent>
         </Card>
       </div>
@@ -129,25 +133,57 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* Recent History */}
+      {/* Results Section */}
       <section>
         <h2 className="text-xl font-bold font-display mb-4 flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-green-600" /> Recent History
+          <Trophy className="w-5 h-5 text-yellow-600" /> Your Results
         </h2>
         <div className="space-y-3">
-          {completedSchedules.map((schedule) => (
-            <Card key={schedule.id} className="p-4 flex items-center justify-between">
-               <div>
-                  <h4 className="font-medium">{schedule.mockSet.title}</h4>
-                  <p className="text-sm text-muted-foreground">Completed on {format(new Date(schedule.scheduledAt), "PPP")}</p>
-               </div>
-               <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
-                 Completed
-               </Badge>
+          {isLoadingResults ? (
+            <p className="text-muted-foreground">Loading results...</p>
+          ) : results && results.length > 0 ? (
+            results.map((result) => {
+              const percentage = Math.round((result.score / result.totalQuestions) * 100);
+              return (
+                <Card key={result.scheduleId} className="p-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <h4 className="font-medium">{result.mockSetTitle}</h4>
+                      <p className="text-sm text-muted-foreground">
+                        Completed on {format(new Date(result.completedAt), "PPP")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <div className="text-lg font-bold text-foreground">
+                          {result.score}/{result.totalQuestions}
+                        </div>
+                        <div className="text-xs text-muted-foreground">Score</div>
+                      </div>
+                      <Badge 
+                        variant="secondary" 
+                        className={percentage >= 70 
+                          ? "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400"
+                          : percentage >= 40
+                          ? "bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400"
+                          : "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400"
+                        }
+                      >
+                        {percentage}%
+                      </Badge>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })
+          ) : (
+            <Card className="bg-muted/50 border-dashed">
+              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                <Trophy className="w-12 h-12 text-muted-foreground mb-3 opacity-50" />
+                <p className="text-muted-foreground font-medium">No completed exams yet</p>
+                <p className="text-sm text-muted-foreground mt-1">Your results will appear here after completing a test</p>
+              </CardContent>
             </Card>
-          ))}
-          {completedSchedules.length === 0 && (
-             <p className="text-muted-foreground text-sm italic">You haven't completed any exams yet.</p>
           )}
         </div>
       </section>

@@ -164,6 +164,25 @@ export const api = {
     }
   },
 
+  // === Results ===
+  results: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/results',
+      responses: {
+        200: z.array(z.object({
+          scheduleId: z.number(),
+          mockSetTitle: z.string(),
+          mockSetId: z.number(),
+          completedAt: z.string(),
+          score: z.number(),
+          totalQuestions: z.number(),
+          durationMinutes: z.number(),
+        })),
+      },
+    }
+  },
+
   // === Exam Engine ===
   exam: {
     start: {
@@ -174,7 +193,8 @@ export const api = {
         200: z.object({ 
           attemptId: z.number(), 
           questions: z.array(z.custom<typeof questions.$inferSelect>()),
-          startedAt: z.string()
+          startedAt: z.string(),
+          durationMinutes: z.number().optional()
         }),
         400: errorSchemas.validation,
         403: z.object({ message: z.string() }), // Not scheduled time yet
