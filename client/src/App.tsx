@@ -17,6 +17,7 @@ import Admin from "@/pages/Admin";
 import AdminNamespace from "@/pages/AdminNamespace";
 import AdminMockSet from "@/pages/AdminMockSet";
 import UserManagement from "@/pages/UserManagement";
+import PaymentCallback from "@/pages/PaymentCallback";
 
 function Router() {
   const { user, isLoading } = useAuth();
@@ -48,6 +49,9 @@ function Router() {
       <Route path="/exam/:attemptId/review">
         <Layout><ExamReview /></Layout>
       </Route>
+
+      {/* Payment Callback */}
+      <Route path="/payment-callback" component={PaymentCallback} />
 
       {/* Admin Routes */}
       {(user?.role === "admin" || user?.role === "masterAdmin") && (

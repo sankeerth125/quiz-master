@@ -110,7 +110,7 @@ export const api = {
     }
   },
 
-  // === Payments (Razorpay) ===
+  // === Payments (Cashfree) ===
   payments: {
     createOrder: {
       method: 'POST' as const,
@@ -121,7 +121,7 @@ export const api = {
           orderId: z.string(),
           amount: z.number(),
           currency: z.string(),
-          keyId: z.string(), // Send key to frontend
+          paymentSessionId: z.string().nullable(),
         }),
         400: errorSchemas.validation,
         401: errorSchemas.unauthorized,
@@ -131,9 +131,7 @@ export const api = {
       method: 'POST' as const,
       path: '/api/payments/verify',
       input: z.object({
-        razorpay_order_id: z.string(),
-        razorpay_payment_id: z.string(),
-        razorpay_signature: z.string(),
+        orderId: z.string(),
         mockSetId: z.number(),
       }),
       responses: {

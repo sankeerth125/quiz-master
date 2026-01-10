@@ -41,7 +41,8 @@ export const purchases = pgTable("purchases", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id).notNull(),
   mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
-  razorpayPaymentId: text("razorpay_payment_id"),
+  paymentId: text("payment_id"),
+  orderId: text("order_id"),
   amount: real("amount").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });

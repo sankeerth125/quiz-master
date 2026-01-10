@@ -2,10 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 
-// Mock Razorpay type
 declare global {
   interface Window {
-    Razorpay: any;
+    Cashfree: any;
   }
 }
 
@@ -15,7 +14,6 @@ export function usePurchaseMockSet() {
 
   return useMutation({
     mutationFn: async (mockSetId: number) => {
-      // 1. Create Order
       const res = await fetch(api.payments.createOrder.path, {
         method: api.payments.createOrder.method,
         headers: { "Content-Type": "application/json" },
@@ -28,60 +26,77 @@ export function usePurchaseMockSet() {
         throw new Error("Failed to initiate purchase");
       }
       
-      const orderData = api.payments.createOrder.responses[200].parse(await res.json());
+      const orderData = await res.json();
 
-      // 2. Open Razorpay (Simulated if no key provided, handled by dummy component in this demo mostly)
-      // For this implementation, we will assume standard flow.
+      // Free purchase - verify immediately
+      if (orderData.orderId.startsWith("free_") || orderData.orderId.startsWith("order_sim_")) {
+        const verifyRes = await fetch(api.payments.verify.path, {
+          method: api.payments.verify.method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: orderData.orderId,
+            mockSetId
+          }),
+          credentials: "include",
+        });
+
+        if (!verifyRes.ok) throw new Error("Purchase verification failed");
+        return await verifyRes.json();
+      }
+
+      // Cashfree payment flow
       return new Promise((resolve, reject) => {
-        const options = {
-          key: orderData.keyId,
-          amount: orderData.amount,
-          currency: orderData.currency,
-          name: "Quiz Platform",
-          description: "Mock Set Purchase",
-          order_id: orderData.orderId,
-          handler: async function (response: any) {
-             // 3. Verify Payment
-             try {
-               const verifyRes = await fetch(api.payments.verify.path, {
-                 method: api.payments.verify.method,
-                 headers: { "Content-Type": "application/json" },
-                 body: JSON.stringify({
-                   razorpay_order_id: response.razorpay_order_id,
-                   razorpay_payment_id: response.razorpay_payment_id,
-                   razorpay_signature: response.razorpay_signature,
-                   mockSetId
-                 }),
-                 credentials: "include",
-               });
+        if (!window.Cashfree) {
+          reject(new Error("Cashfree SDK not loaded. Please refresh the page."));
+          return;
+        }
 
-               if (!verifyRes.ok) throw new Error("Payment verification failed");
-               const result = await verifyRes.json();
-               resolve(result);
-             } catch (err) {
-               reject(err);
-             }
-          },
-          prefill: {
-            name: "User",
-            email: "user@example.com",
-          },
-          theme: {
-            color: "#3399cc"
-          }
+        const cashfree = window.Cashfree({
+          mode: import.meta.env.PROD ? "production" : "sandbox"
+        });
+
+        const checkoutOptions = {
+          paymentSessionId: orderData.paymentSessionId,
+          redirectTarget: "_modal"
         };
 
-        if (window.Razorpay) {
-            const rzp1 = new window.Razorpay(options);
-            rzp1.open();
-        } else {
-            reject(new Error("Razorpay SDK not loaded"));
-        }
+        cashfree.checkout(checkoutOptions).then(async (result: any) => {
+          if (result.error) {
+            reject(new Error(result.error.message || "Payment failed"));
+            return;
+          }
+          
+          if (result.redirect) {
+            return;
+          }
+          
+          if (result.paymentDetails) {
+            try {
+              const verifyRes = await fetch(api.payments.verify.path, {
+                method: api.payments.verify.method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  orderId: orderData.orderId,
+                  mockSetId
+                }),
+                credentials: "include",
+              });
+
+              if (!verifyRes.ok) throw new Error("Payment verification failed");
+              const verifyResult = await verifyRes.json();
+              resolve(verifyResult);
+            } catch (err) {
+              reject(err);
+            }
+          }
+        }).catch((err: any) => {
+          reject(new Error(err.message || "Payment failed"));
+        });
       });
     },
     onSuccess: () => {
       toast({ title: "Purchase Successful", description: "You can now schedule this exam." });
-      queryClient.invalidateQueries({ queryKey: [api.schedules.list.path] }); // Invalidate potentially relevant queries
+      queryClient.invalidateQueries({ queryKey: [api.schedules.list.path] });
     },
     onError: (error: Error) => {
       toast({ title: "Purchase Failed", description: error.message, variant: "destructive" });
