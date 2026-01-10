@@ -170,6 +170,104 @@ export async function registerRoutes(
     }
   });
 
+  const allowedLanguagesEnum = z.enum(["python", "java", "c", "cpp", "javascript"]);
+  
+  const jsonImportSchema = z.object({
+    title: z.string().min(1, "Title is required"),
+    description: z.string().optional(),
+    price: z.number().min(0).default(0),
+    durationMinutes: z.number().min(1).default(60),
+    sections: z.array(z.object({
+      name: z.string().min(1, "Section name is required"),
+      type: z.enum(["aptitude", "reasoning", "coding"]),
+      order: z.number().optional(),
+      questions: z.array(z.object({
+        type: z.enum(["MCQ", "NAT", "CODING"]),
+        questionText: z.string().min(1, "Question text is required"),
+        options: z.array(z.string()).optional(),
+        correctAnswer: z.string().min(1, "Correct answer is required"),
+        marks: z.number().min(1).default(1),
+        allowedLanguages: z.array(allowedLanguagesEnum).optional(),
+        codeTemplate: z.record(z.string()).optional(),
+        testCases: z.array(z.object({
+          input: z.string(),
+          expectedOutput: z.string()
+        })).optional()
+      })).min(1, "Each section must have at least one question")
+    })).min(1, "At least one section is required")
+  });
+
+  app.post("/api/namespaces/:namespaceId/mock-sets/import", isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const namespaceId = Number(req.params.namespaceId);
+      const ns = await storage.getNamespace(namespaceId);
+      if (!ns) return res.status(404).json({ message: "Namespace not found" });
+      
+      const input = jsonImportSchema.parse(req.body);
+      
+      for (const section of input.sections) {
+        for (const q of section.questions) {
+          if (q.type === "MCQ") {
+            if (!q.options || q.options.length < 2) {
+              return res.status(400).json({ message: "MCQ questions must have at least 2 options" });
+            }
+            if (!q.options.includes(q.correctAnswer)) {
+              return res.status(400).json({ 
+                message: `MCQ correctAnswer "${q.correctAnswer}" must match one of the options` 
+              });
+            }
+          }
+        }
+      }
+      
+      const mockSet = await storage.createMockSet({
+        namespaceId,
+        title: input.title,
+        description: input.description,
+        price: input.price,
+        durationMinutes: input.durationMinutes,
+        createdBy: req.localUser.id
+      });
+      
+      for (let sIdx = 0; sIdx < input.sections.length; sIdx++) {
+        const sectionData = input.sections[sIdx];
+        const section = await storage.createSection({
+          mockSetId: mockSet.id,
+          name: sectionData.name,
+          type: sectionData.type,
+          order: sectionData.order ?? sIdx
+        });
+        
+        for (const q of sectionData.questions) {
+          await storage.createQuestion({
+            mockSetId: mockSet.id,
+            sectionId: section.id,
+            type: q.type,
+            questionText: q.questionText,
+            options: q.options ?? null,
+            correctAnswer: q.correctAnswer,
+            marks: q.marks,
+            allowedLanguages: q.allowedLanguages ?? null,
+            codeTemplate: q.codeTemplate ?? null,
+            testCases: q.testCases ?? null
+          });
+        }
+      }
+      
+      res.status(201).json({ 
+        success: true, 
+        mockSetId: mockSet.id,
+        message: `Created "${input.title}" with ${input.sections.length} sections`
+      });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      console.error("JSON import error:", err);
+      res.status(500).json({ message: "Failed to import test" });
+    }
+  });
+
   app.get(api.mockSets.get.path, async (req, res) => {
     const mock = await storage.getMockSet(Number(req.params.id));
     if (!mock) return res.status(404).json({ message: "Mock Set not found" });
