@@ -3,7 +3,7 @@ import { useMockSets } from "@/hooks/use-mock-sets";
 import { useCreateSchedule, useStartExam } from "@/hooks/use-exam";
 import { usePurchaseMockSet as usePurchase, usePurchases } from "@/hooks/use-payments";
 import { useAuth } from "@/hooks/use-auth";
-import { Clock, Calendar, Lock, Eye, Play } from "lucide-react";
+import { Clock, Calendar, Lock, Eye, Play, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,10 +28,23 @@ export default function NamespaceDetails() {
   const isAdmin = user?.role === "admin" || user?.role === "masterAdmin";
   
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [signInDialogOpen, setSignInDialogOpen] = useState(false);
   const [selectedMockSet, setSelectedMockSet] = useState<any>(null);
   const [scheduleDate, setScheduleDate] = useState("");
 
+  const handlePurchaseClick = (mockSet: any) => {
+    if (!user) {
+      setSignInDialogOpen(true);
+      return;
+    }
+    purchase(mockSet.id);
+  };
+
   const openScheduleDialog = (mockSet: any) => {
+    if (!user) {
+      setSignInDialogOpen(true);
+      return;
+    }
     setSelectedMockSet(mockSet);
     setScheduleDate("");
     setDialogOpen(true);
@@ -112,7 +125,7 @@ export default function NamespaceDetails() {
               {set.price > 0 && !isAdmin && !purchasedMockSetIds.has(set.id) ? (
                 <Button 
                   className="w-full gap-2" 
-                  onClick={() => purchase(set.id)} 
+                  onClick={() => handlePurchaseClick(set)} 
                   disabled={isPurchasing}
                   data-testid={`button-unlock-${set.id}`}
                 >
@@ -135,6 +148,35 @@ export default function NamespaceDetails() {
         ))}
       </div>
 
+      {/* Sign In Dialog */}
+      <Dialog open={signInDialogOpen} onOpenChange={setSignInDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <LogIn className="w-5 h-5" />
+              Sign In Required
+            </DialogTitle>
+            <DialogDescription>
+              Please sign in to purchase or take mock tests. It only takes a moment.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 py-4">
+            <Button asChild className="w-full gap-2" data-testid="button-signin-dialog">
+              <a href="/api/login">
+                <LogIn className="w-4 h-4" />
+                Sign In to Continue
+              </a>
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setSignInDialogOpen(false)} data-testid="button-cancel-signin">
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Schedule Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
