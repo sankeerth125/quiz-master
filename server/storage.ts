@@ -53,6 +53,7 @@ export interface IStorage {
   // Purchases
   createPurchase(data: any): Promise<Purchase>;
   getPurchase(userId: string, mockSetId: number): Promise<Purchase | undefined>;
+  getUserPurchases(userId: string): Promise<Array<{ mockSetId: number }>>;
 
   // Schedules
   createSchedule(data: any): Promise<Schedule>;
@@ -222,6 +223,13 @@ export class DatabaseStorage implements IStorage {
     const [purchase] = await db.select().from(purchases)
       .where(and(eq(purchases.userId, userId), eq(purchases.mockSetId, mockSetId)));
     return purchase;
+  }
+
+  async getUserPurchases(userId: string): Promise<Array<{ mockSetId: number }>> {
+    const userPurchases = await db.select({ mockSetId: purchases.mockSetId })
+      .from(purchases)
+      .where(eq(purchases.userId, userId));
+    return userPurchases;
   }
 
   // Schedules

@@ -600,6 +600,12 @@ export async function registerRoutes(
     }
   });
 
+  // === Purchases ===
+  app.get(api.purchases.list.path, isAuthenticated, ensureUser, async (req: any, res) => {
+    const userPurchases = await storage.getUserPurchases(req.localUser.id);
+    res.json(userPurchases);
+  });
+
   // === Scheduling ===
   app.post(api.schedules.create.path, isAuthenticated, ensureUser, async (req: any, res) => {
     try {

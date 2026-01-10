@@ -1,7 +1,7 @@
 import { useRoute, Link, useLocation } from "wouter";
 import { useMockSets } from "@/hooks/use-mock-sets";
 import { useCreateSchedule, useStartExam } from "@/hooks/use-exam";
-import { usePurchaseMockSet as usePurchase } from "@/hooks/use-payments";
+import { usePurchaseMockSet as usePurchase, usePurchases } from "@/hooks/use-payments";
 import { useAuth } from "@/hooks/use-auth";
 import { Clock, Calendar, Lock, Eye, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,13 @@ export default function NamespaceDetails() {
   const [, setLocation] = useLocation();
   const namespaceId = parseInt(params?.id || "0");
   const { data: mockSets, isLoading } = useMockSets(namespaceId);
+  const { data: purchases } = usePurchases();
   const { mutate: purchase, isPending: isPurchasing } = usePurchase();
   const { mutate: schedule, isPending: isScheduling } = useCreateSchedule();
   const { mutate: startExam, isPending: isStarting } = useStartExam();
   const { user } = useAuth();
+  
+  const purchasedMockSetIds = new Set(purchases?.map(p => p.mockSetId) || []);
   const { toast } = useToast();
   const isAdmin = user?.role === "admin" || user?.role === "masterAdmin";
   
@@ -106,11 +109,12 @@ export default function NamespaceDetails() {
                   </Link>
                 </Button>
               )}
-              {set.price > 0 && !isAdmin ? (
+              {set.price > 0 && !isAdmin && !purchasedMockSetIds.has(set.id) ? (
                 <Button 
                   className="w-full gap-2" 
                   onClick={() => purchase(set.id)} 
                   disabled={isPurchasing}
+                  data-testid={`button-unlock-${set.id}`}
                 >
                   <Lock className="w-4 h-4" />
                   {isPurchasing ? "Processing..." : `Unlock for ₹${set.price}`}
@@ -120,6 +124,7 @@ export default function NamespaceDetails() {
                   className="w-full gap-2" 
                   variant="default"
                   onClick={() => openScheduleDialog(set)}
+                  data-testid={`button-schedule-${set.id}`}
                 >
                   <Calendar className="w-4 h-4" />
                   Schedule / Start

@@ -1,6 +1,17 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
+
+export function usePurchases() {
+  return useQuery({
+    queryKey: [api.purchases.list.path],
+    queryFn: async () => {
+      const res = await fetch(api.purchases.list.path, { credentials: "include" });
+      if (!res.ok) return [];
+      return await res.json() as Array<{ mockSetId: number }>;
+    },
+  });
+}
 
 declare global {
   interface Window {
@@ -97,6 +108,7 @@ export function usePurchaseMockSet() {
     onSuccess: () => {
       toast({ title: "Purchase Successful", description: "You can now schedule this exam." });
       queryClient.invalidateQueries({ queryKey: [api.schedules.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.purchases.list.path] });
     },
     onError: (error: Error) => {
       toast({ title: "Purchase Failed", description: error.message, variant: "destructive" });

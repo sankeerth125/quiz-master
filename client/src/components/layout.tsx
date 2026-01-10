@@ -115,10 +115,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 md:ml-64 p-4 md:p-8 lg:p-12 w-full max-w-7xl mx-auto">
-         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <main className="flex-1 md:ml-64 p-4 md:p-8 lg:p-12 w-full max-w-7xl mx-auto flex flex-col min-h-screen">
+         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex-1">
             {children}
          </div>
+         <footer className="mt-12 py-6 border-t border-border text-center text-sm text-muted-foreground">
+           <div className="flex flex-wrap justify-center gap-4 md:gap-6">
+             <Link href="/contact" className="hover:text-foreground transition-colors">Contact Us</Link>
+             <Link href="/terms" className="hover:text-foreground transition-colors">Terms and Conditions</Link>
+             <Link href="/refunds" className="hover:text-foreground transition-colors">Refunds and Cancellations</Link>
+           </div>
+         </footer>
       </main>
     </div>
   );

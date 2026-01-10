@@ -227,6 +227,17 @@ export const api = {
     }
   },
 
+  // === Purchases ===
+  purchases: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/purchases',
+      responses: {
+        200: z.array(z.object({ mockSetId: z.number() })),
+      },
+    }
+  },
+
   // === Scheduling ===
   schedules: {
     create: {
