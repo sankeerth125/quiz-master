@@ -2,6 +2,7 @@ import { useRoute, useLocation } from "wouter";
 import { useMockSet, useQuestions, useCreateQuestion, useDeleteMockSet, useUpdateMockSet, useLeaderboard } from "@/hooks/use-mock-sets";
 import { useSections, useCreateSection, useDeleteSection } from "@/hooks/use-sections";
 import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 import { Plus, Check, ListChecks, Trash2, Trophy, Clock, Medal, Settings, IndianRupee, Code, Brain, Calculator, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 export default function AdminMockSet() {
   const [, params] = useRoute("/admin/mock-set/:id");
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const id = parseInt(params?.id || "0");
   const { data: mockSet } = useMockSet(id);
   const { data: questions, isLoading } = useQuestions(id);
@@ -78,6 +80,14 @@ export default function AdminMockSet() {
         setSectionOpen(false);
         setSectionName("");
         setSectionType("aptitude");
+        toast({ title: "Section created successfully" });
+      },
+      onError: (error: any) => {
+        toast({ 
+          title: "Failed to create section", 
+          description: error.message || "Please try again",
+          variant: "destructive"
+        });
       }
     });
   };

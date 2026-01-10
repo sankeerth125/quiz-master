@@ -27,6 +27,9 @@ export function useCreateSection() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/mock-sets", variables.mockSetId, "sections"] });
     },
+    onError: (error) => {
+      console.error("Failed to create section:", error);
+    },
   });
 }
 
