@@ -706,10 +706,14 @@ export async function registerRoutes(
     // Get questions WITHOUT answers
     const allQuestions = await storage.getQuestions(schedule.mockSetId);
     const questionsForUser = allQuestions.map(({ correctAnswer, ...q }) => q);
+    
+    // Get sections for this mock set
+    const mockSetSections = await storage.getSections(schedule.mockSetId);
 
     res.json({
       attemptId: attempt.id,
       questions: questionsForUser,
+      sections: mockSetSections,
       startedAt: attempt.startedAt?.toISOString(),
       durationMinutes: mockSet?.durationMinutes || 45
     });

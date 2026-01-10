@@ -111,6 +111,7 @@ export function useStartExam() {
     onSuccess: (data) => {
       sessionStorage.setItem(`exam_${data.attemptId}`, JSON.stringify({
         questions: data.questions,
+        sections: data.sections || [],
         startedAt: data.startedAt,
         durationMinutes: data.durationMinutes || 45,
       }));

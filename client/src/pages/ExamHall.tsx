@@ -1,6 +1,6 @@
 import { useRoute } from "wouter";
 import { useStartExam, useSubmitAnswer, useSubmitExam, useProctorAction } from "@/hooks/use-exam";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@shared/routes";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,10 @@ import { Card } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { AlertTriangle, Clock, MonitorX, LayoutGrid, Code } from "lucide-react";
+import { AlertTriangle, Clock, MonitorX, LayoutGrid, Code, ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import CodeEditor from "@/components/CodeEditor";
 
 // Fetch exam state (questions, remaining time, etc.)
@@ -29,13 +31,78 @@ export default function ExamHall() {
 
   // State
   const [questions, setQuestions] = useState<any[]>([]);
-  const [currentQIndex, setCurrentQIndex] = useState(0);
+  const [sections, setSections] = useState<any[]>([]);
+  const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
+  const [currentQIndexInSection, setCurrentQIndexInSection] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [codeAnswers, setCodeAnswers] = useState<Record<number, { code: string; language: string }>>({});
   const [timeLeft, setTimeLeft] = useState(3600); // 1 hour default, should come from API
   const [warningCount, setWarningCount] = useState(0);
   const [showWarning, setShowWarning] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
+
+  // Group questions by section
+  const questionsBySection = useMemo(() => {
+    if (sections.length === 0 || questions.length === 0) {
+      // No sections or no questions - treat all questions as one section
+      return questions.length > 0 ? [{ id: 0, name: "All Questions", questions }] : [];
+    }
+    
+    const grouped: Record<number, any[]> = {};
+    const noSectionQuestions: any[] = [];
+    const sectionIds = new Set(sections.map(s => s.id));
+    
+    questions.forEach(q => {
+      if (q.sectionId && sectionIds.has(q.sectionId)) {
+        if (!grouped[q.sectionId]) grouped[q.sectionId] = [];
+        grouped[q.sectionId].push(q);
+      } else {
+        // Question has no sectionId or sectionId doesn't match any section
+        noSectionQuestions.push(q);
+      }
+    });
+    
+    // Include all sections with questions, preserving order
+    const result = sections
+      .map(section => ({
+        ...section,
+        questions: grouped[section.id] || []
+      }))
+      .filter(s => s.questions.length > 0);
+    
+    // Add orphan questions to a default bucket
+    if (noSectionQuestions.length > 0) {
+      result.push({ id: 0, name: "Other Questions", questions: noSectionQuestions });
+    }
+    
+    return result;
+  }, [questions, sections]);
+
+  // Guard against invalid currentSectionIndex
+  const safeCurrentSectionIndex = Math.min(
+    currentSectionIndex, 
+    Math.max(0, questionsBySection.length - 1)
+  );
+  
+  const currentSection = questionsBySection[safeCurrentSectionIndex];
+  const currentSectionQuestions = currentSection?.questions || [];
+  
+  // Guard against invalid currentQIndexInSection  
+  const safeCurrentQIndexInSection = Math.min(
+    currentQIndexInSection,
+    Math.max(0, currentSectionQuestions.length - 1)
+  );
+  
+  const currentQ = currentSectionQuestions[safeCurrentQIndexInSection];
+  
+  // Calculate global question index for display
+  const globalQIndex = useMemo(() => {
+    let count = 0;
+    for (let i = 0; i < safeCurrentSectionIndex; i++) {
+      count += questionsBySection[i]?.questions?.length || 0;
+    }
+    return count + safeCurrentQIndexInSection;
+  }, [safeCurrentSectionIndex, safeCurrentQIndexInSection, questionsBySection]);
 
   // Load questions from session storage (stored by useStartExam)
   useEffect(() => {
@@ -45,6 +112,10 @@ export default function ExamHall() {
         const parsed = JSON.parse(storedData);
         if (parsed.questions && parsed.questions.length > 0) {
           setQuestions(parsed.questions);
+          // Load sections if available
+          if (parsed.sections && parsed.sections.length > 0) {
+            setSections(parsed.sections);
+          }
           const durationMins = parsed.durationMinutes || 45;
           if (parsed.startedAt) {
             const startTime = new Date(parsed.startedAt).getTime();
@@ -102,8 +173,6 @@ export default function ExamHall() {
   };
 
 
-  const currentQ = questions[currentQIndex];
-
   // Show loading if no questions yet
   if (questions.length === 0 && !isFullScreen) {
     return (
@@ -155,6 +224,38 @@ export default function ExamHall() {
 
   if (!currentQ) return <div className="p-8 text-center">Loading Exam...</div>;
 
+  // Navigation helpers
+  const goToNextQuestion = () => {
+    if (safeCurrentQIndexInSection < currentSectionQuestions.length - 1) {
+      setCurrentQIndexInSection(safeCurrentQIndexInSection + 1);
+    } else if (safeCurrentSectionIndex < questionsBySection.length - 1) {
+      setCurrentSectionIndex(safeCurrentSectionIndex + 1);
+      setCurrentQIndexInSection(0);
+    }
+  };
+
+  const goToPrevQuestion = () => {
+    if (safeCurrentQIndexInSection > 0) {
+      setCurrentQIndexInSection(safeCurrentQIndexInSection - 1);
+    } else if (safeCurrentSectionIndex > 0) {
+      const prevSectionIndex = safeCurrentSectionIndex - 1;
+      setCurrentSectionIndex(prevSectionIndex);
+      setCurrentQIndexInSection(questionsBySection[prevSectionIndex]?.questions?.length - 1 || 0);
+    }
+  };
+
+  const isFirstQuestion = safeCurrentSectionIndex === 0 && safeCurrentQIndexInSection === 0;
+  const isLastQuestion = safeCurrentSectionIndex === questionsBySection.length - 1 && 
+                         safeCurrentQIndexInSection === currentSectionQuestions.length - 1;
+
+  // Count answered questions in each section
+  const getSectionStats = (sectionQuestions: any[]) => {
+    const answered = sectionQuestions.filter(q => 
+      q.type === "CODING" ? !!codeAnswers[q.id]?.code : !!answers[q.id]
+    ).length;
+    return { answered, total: sectionQuestions.length };
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
@@ -165,18 +266,60 @@ export default function ExamHall() {
             <Clock className="w-4 h-4 md:w-5 md:h-5" />
             {formatTime(timeLeft)}
           </div>
-          <Button variant="destructive" size="sm" className="text-xs md:text-sm" onClick={() => submitExam(attemptId)}>Submit</Button>
+          <Button variant="destructive" size="sm" className="text-xs md:text-sm" onClick={() => submitExam(attemptId)} data-testid="button-submit-exam">Submit</Button>
         </div>
       </header>
+
+      {/* Section Tabs */}
+      {questionsBySection.length > 1 && (
+        <div className="border-b bg-muted/30">
+          <ScrollArea className="w-full">
+            <div className="flex items-center px-2 md:px-4 py-2 gap-1">
+              {questionsBySection.map((section, idx) => {
+                const stats = getSectionStats(section.questions);
+                const isActive = safeCurrentSectionIndex === idx;
+                return (
+                  <button
+                    key={section.id}
+                    onClick={() => {
+                      setCurrentSectionIndex(idx);
+                      setCurrentQIndexInSection(0);
+                    }}
+                    data-testid={`tab-section-${idx}`}
+                    className={`
+                      flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all
+                      ${isActive 
+                        ? "bg-primary text-primary-foreground shadow-sm" 
+                        : "bg-background hover:bg-muted border"
+                      }
+                    `}
+                  >
+                    <span className="truncate max-w-[120px] md:max-w-none">{section.name}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+                      isActive ? "bg-primary-foreground/20" : "bg-muted"
+                    }`}>
+                      {stats.answered}/{stats.total}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </div>
+      )}
 
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* Main Question Area */}
         <main className="flex-1 p-4 md:p-8 overflow-y-auto">
           <div className="max-w-3xl mx-auto space-y-6 md:space-y-8">
              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="text-sm font-medium text-muted-foreground">Question {currentQIndex + 1} of {questions.length}</div>
+                <div className="text-sm font-medium text-muted-foreground">
+                  Question {currentQIndexInSection + 1} of {currentSectionQuestions.length}
+                  <span className="hidden md:inline text-muted-foreground/60"> (Overall: {globalQIndex + 1}/{questions.length})</span>
+                </div>
                 <div className="bg-secondary px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider">
-                  {currentQ.type} • +4 / -1
+                  {currentQ.type} {currentQ.marks ? `• ${currentQ.marks} marks` : "• +4 / -1"}
                 </div>
              </div>
 
@@ -191,7 +334,7 @@ export default function ExamHall() {
                      <div key={idx} className={`flex items-center space-x-3 border p-3 md:p-4 rounded-xl transition-all ${
                        answers[currentQ.id] === opt ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"
                      }`}>
-                       <RadioGroupItem value={opt} id={`opt-${idx}`} />
+                       <RadioGroupItem value={opt} id={`opt-${idx}`} data-testid={`radio-option-${idx}`} />
                        <Label htmlFor={`opt-${idx}`} className="flex-1 cursor-pointer font-medium text-sm md:text-base">{opt}</Label>
                        <div className="text-xs font-bold text-muted-foreground bg-muted w-6 h-6 flex items-center justify-center rounded">
                          {String.fromCharCode(65 + idx)}
@@ -214,7 +357,6 @@ export default function ExamHall() {
                      initialLanguage={codeAnswers[currentQ.id]?.language}
                      onCodeChange={(code, language) => {
                        setCodeAnswers(prev => ({ ...prev, [currentQ.id]: { code, language } }));
-                       // Save code answer as JSON string
                        handleAnswer(JSON.stringify({ code, language }));
                      }}
                    />
@@ -228,6 +370,7 @@ export default function ExamHall() {
                      value={answers[currentQ.id] || ""} 
                      onChange={(e) => handleAnswer(e.target.value)}
                      className="text-base md:text-lg p-4 md:p-6 max-w-xs"
+                     data-testid="input-nat-answer"
                    />
                  </div>
                )}
@@ -236,17 +379,18 @@ export default function ExamHall() {
              {/* Mobile Question Palette */}
              <div className="lg:hidden pt-4 border-t">
                <div className="flex items-center gap-2 mb-3 font-bold text-sm">
-                 <LayoutGrid className="w-4 h-4" /> Questions
+                 <LayoutGrid className="w-4 h-4" /> {currentSection?.name || "Questions"}
                </div>
                <div className="flex flex-wrap gap-2">
-                 {questions.map((q, idx) => {
+                 {currentSectionQuestions.map((q: any, idx: number) => {
                    const isAnswered = q.type === "CODING" ? !!codeAnswers[q.id]?.code : !!answers[q.id];
-                   const isCurrent = currentQIndex === idx;
+                   const isCurrent = safeCurrentQIndexInSection === idx;
                    const isCoding = q.type === "CODING";
                    return (
                      <button
                        key={q.id}
-                       onClick={() => setCurrentQIndex(idx)}
+                       onClick={() => setCurrentQIndexInSection(idx)}
+                       data-testid={`button-question-mobile-${idx}`}
                        className={`
                          w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs transition-all
                          ${isCurrent ? "ring-2 ring-primary ring-offset-1" : ""}
@@ -269,17 +413,19 @@ export default function ExamHall() {
                <Button 
                  variant="outline" 
                  size="sm"
-                 onClick={() => setCurrentQIndex(prev => Math.max(0, prev - 1))}
-                 disabled={currentQIndex === 0}
+                 onClick={goToPrevQuestion}
+                 disabled={isFirstQuestion}
+                 data-testid="button-prev-question"
                >
-                 Previous
+                 <ChevronLeft className="w-4 h-4 mr-1" /> Previous
                </Button>
                <Button 
                  size="sm"
-                 onClick={() => setCurrentQIndex(prev => Math.min(questions.length - 1, prev + 1))}
-                 disabled={currentQIndex === questions.length - 1}
+                 onClick={goToNextQuestion}
+                 disabled={isLastQuestion}
+                 data-testid="button-next-question"
                >
-                 Next
+                 Next <ChevronRight className="w-4 h-4 ml-1" />
                </Button>
              </div>
           </div>
@@ -287,19 +433,20 @@ export default function ExamHall() {
 
         {/* Sidebar / Question Palette */}
         <aside className="w-80 border-l bg-muted/10 p-6 overflow-y-auto hidden lg:block">
-           <div className="flex items-center gap-2 mb-6 font-bold text-lg">
-             <LayoutGrid className="w-5 h-5" /> Question Palette
+           <div className="flex items-center gap-2 mb-4 font-bold text-lg">
+             <LayoutGrid className="w-5 h-5" /> {currentSection?.name || "Question Palette"}
            </div>
            
            <div className="grid grid-cols-4 gap-3">
-             {questions.map((q, idx) => {
+             {currentSectionQuestions.map((q: any, idx: number) => {
                const isAnswered = q.type === "CODING" ? !!codeAnswers[q.id]?.code : !!answers[q.id];
-               const isCurrent = currentQIndex === idx;
+               const isCurrent = safeCurrentQIndexInSection === idx;
                const isCoding = q.type === "CODING";
                return (
                  <button
                    key={q.id}
-                   onClick={() => setCurrentQIndex(idx)}
+                   onClick={() => setCurrentQIndexInSection(idx)}
+                   data-testid={`button-question-${idx}`}
                    className={`
                      aspect-square rounded-lg flex items-center justify-center font-bold text-sm transition-all
                      ${isCurrent ? "ring-2 ring-primary ring-offset-2" : ""}
@@ -328,6 +475,38 @@ export default function ExamHall() {
                <div className="w-3 h-3 rounded-full bg-green-100 border-green-200 border" /> Coding Question
              </div>
            </div>
+
+           {/* Section navigation in sidebar */}
+           {questionsBySection.length > 1 && (
+             <div className="mt-6 pt-6 border-t">
+               <div className="text-sm font-medium mb-3 text-muted-foreground">Jump to Section</div>
+               <div className="space-y-2">
+                 {questionsBySection.map((section, idx) => {
+                   const stats = getSectionStats(section.questions);
+                   return (
+                     <button
+                       key={section.id}
+                       onClick={() => {
+                         setCurrentSectionIndex(idx);
+                         setCurrentQIndexInSection(0);
+                       }}
+                       data-testid={`sidebar-section-${idx}`}
+                       className={`
+                         w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all text-left
+                         ${safeCurrentSectionIndex === idx 
+                           ? "bg-primary/10 text-primary font-medium" 
+                           : "hover:bg-muted"
+                         }
+                       `}
+                     >
+                       <span className="truncate">{section.name}</span>
+                       <span className="text-xs text-muted-foreground">{stats.answered}/{stats.total}</span>
+                     </button>
+                   );
+                 })}
+               </div>
+             </div>
+           )}
         </aside>
       </div>
 

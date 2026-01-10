@@ -289,6 +289,7 @@ export const api = {
         200: z.object({ 
           attemptId: z.number(), 
           questions: z.array(z.custom<typeof questions.$inferSelect>()),
+          sections: z.array(z.custom<typeof sections.$inferSelect>()).optional(),
           startedAt: z.string(),
           durationMinutes: z.number().optional()
         }),
