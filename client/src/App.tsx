@@ -12,9 +12,11 @@ import Home from "@/pages/Home";
 import Dashboard from "@/pages/Dashboard";
 import NamespaceDetails from "@/pages/NamespaceDetails";
 import ExamHall from "@/pages/ExamHall";
+import ExamReview from "@/pages/ExamReview";
 import Admin from "@/pages/Admin";
 import AdminNamespace from "@/pages/AdminNamespace";
 import AdminMockSet from "@/pages/AdminMockSet";
+import UserManagement from "@/pages/UserManagement";
 
 function Router() {
   const { user, isLoading } = useAuth();
@@ -42,8 +44,13 @@ function Router() {
       {/* Exam Interface (No Layout, Fullscreen) */}
       <Route path="/exam/:attemptId" component={ExamHall} />
 
+      {/* Exam Review */}
+      <Route path="/exam/:attemptId/review">
+        <Layout><ExamReview /></Layout>
+      </Route>
+
       {/* Admin Routes */}
-      {user?.role === "admin" && (
+      {(user?.role === "admin" || user?.role === "masterAdmin") && (
         <>
           <Route path="/admin">
             <Layout><Admin /></Layout>
@@ -55,6 +62,13 @@ function Router() {
             <Layout><AdminMockSet /></Layout>
           </Route>
         </>
+      )}
+
+      {/* Master Admin Only */}
+      {user?.role === "masterAdmin" && (
+        <Route path="/admin/users">
+          <Layout><UserManagement /></Layout>
+        </Route>
       )}
 
       {/* Fallback */}

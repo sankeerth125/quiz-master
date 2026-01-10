@@ -29,11 +29,11 @@ export async function registerRoutes(
     let user = await storage.getUser(userId);
     
     if (user) {
-      // Check if this is the first user and make them admin
+      // Check if this is the first user and make them master admin
       const allUsers = await storage.getAllUsers();
-      if (allUsers.length === 1 && allUsers[0].id === user.id && user.role !== 'admin') {
-        await storage.updateUserRole(user.id, 'admin');
-        user.role = 'admin';
+      if (allUsers.length === 1 && allUsers[0].id === user.id && user.role === 'user') {
+        await storage.updateUserRole(user.id, 'masterAdmin');
+        user.role = 'masterAdmin';
       }
     }
     
@@ -53,10 +53,24 @@ export async function registerRoutes(
   };
 
   const ensureAdmin = (req: any, res: any, next: any) => {
-    if (req.localUser?.role !== "admin") {
+    if (req.localUser?.role !== "admin" && req.localUser?.role !== "masterAdmin") {
       return res.status(403).json({ message: "Admin access required" });
     }
     next();
+  };
+
+  const ensureMasterAdmin = (req: any, res: any, next: any) => {
+    if (req.localUser?.role !== "masterAdmin") {
+      return res.status(403).json({ message: "Master admin access required" });
+    }
+    next();
+  };
+
+  // Helper to check if user can edit a resource (master admin or creator)
+  const canEdit = (req: any, creatorId: string | null) => {
+    if (req.localUser?.role === "masterAdmin") return true;
+    if (req.localUser?.role === "admin" && creatorId === req.localUser?.id) return true;
+    return false;
   };
 
   // === Current User with Role ===
@@ -77,7 +91,7 @@ export async function registerRoutes(
     res.json(namespaces);
   });
 
-  app.post(api.namespaces.create.path, isAuthenticated, ensureUser, ensureAdmin, async (req, res) => {
+  app.post(api.namespaces.create.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
     try {
       const input = api.namespaces.create.input.parse(req.body);
       const ns = await storage.createNamespace({ ...input, createdBy: req.localUser.id });
@@ -102,10 +116,14 @@ export async function registerRoutes(
     res.json(mocks);
   });
 
-  app.post(api.mockSets.create.path, isAuthenticated, ensureUser, ensureAdmin, async (req, res) => {
+  app.post(api.mockSets.create.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
     try {
       const input = api.mockSets.create.input.parse(req.body);
-      const mock = await storage.createMockSet({ ...input, namespaceId: Number(req.params.namespaceId) });
+      const mock = await storage.createMockSet({ 
+        ...input, 
+        namespaceId: Number(req.params.namespaceId),
+        createdBy: req.localUser.id
+      });
       res.status(201).json(mock);
     } catch (err) {
       if (err instanceof z.ZodError) {
@@ -160,8 +178,8 @@ export async function registerRoutes(
     const amount = mock.price * 100; // in paise
     const currency = "INR";
 
-    // Allow admin to bypass payment (free purchase)
-    if (amount === 0 || req.localUser.role === 'admin') {
+    // Allow admin/masterAdmin to bypass payment (free purchase)
+    if (amount === 0 || req.localUser.role === 'admin' || req.localUser.role === 'masterAdmin') {
       return res.json({
         orderId: "free_" + Date.now(),
         amount: 0,
@@ -325,7 +343,7 @@ export async function registerRoutes(
     if (!attempt) return res.status(404).json({ message: "Attempt not found" });
     
     const schedule = await storage.getSchedule(attempt.scheduleId);
-    if (schedule?.userId !== req.localUser.id) return res.status(403).json({ message: "Unauthorized" });
+    if (!schedule || schedule.userId !== req.localUser.id) return res.status(403).json({ message: "Unauthorized" });
 
     const mockQuestions = await storage.getQuestions(schedule.mockSetId);
     const question = mockQuestions.find(q => q.id === questionId);
@@ -400,6 +418,91 @@ export async function registerRoutes(
        console.error('Exam submit error:', err);
        res.status(500).json({ message: "Failed to submit exam" });
      }
+  });
+
+  // === Exam Review ===
+  app.get("/api/exam/:attemptId/review", isAuthenticated, ensureUser, async (req: any, res) => {
+    try {
+      const attemptId = Number(req.params.attemptId);
+      const attempt = await storage.getAttempt(attemptId);
+      if (!attempt || !attempt.isSubmitted) {
+        return res.status(404).json({ message: "Completed attempt not found" });
+      }
+
+      const schedule = await storage.getSchedule(attempt.scheduleId);
+      if (!schedule || schedule.userId !== req.localUser.id) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      const mockSet = await storage.getMockSet(schedule.mockSetId);
+      const questions = await storage.getQuestions(schedule.mockSetId);
+      const userAnswers = await storage.getAnswersForAttempt(attemptId);
+
+      const review = questions.map(q => {
+        const userAns = userAnswers.find(a => a.questionId === q.id);
+        return {
+          id: q.id,
+          questionText: q.questionText,
+          type: q.type,
+          options: q.options,
+          marks: q.marks,
+          correctAnswer: q.correctAnswer,
+          userAnswer: userAns?.userAnswer || null,
+          isCorrect: userAns?.isCorrect || false
+        };
+      });
+
+      res.json({
+        attemptId,
+        mockSetTitle: mockSet?.title || "Unknown",
+        score: attempt.score || 0,
+        totalQuestions: questions.length,
+        questions: review
+      });
+    } catch (err) {
+      console.error('Review fetch error:', err);
+      res.status(500).json({ message: "Failed to fetch review" });
+    }
+  });
+
+  // === User Management (Master Admin only) ===
+  app.get("/api/users", isAuthenticated, ensureUser, ensureMasterAdmin, async (req: any, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users.map(u => ({
+        id: u.id,
+        email: u.email,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        role: u.role,
+        createdAt: u.createdAt
+      })));
+    } catch (err) {
+      console.error('Users fetch error:', err);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.patch("/api/users/:userId/role", isAuthenticated, ensureUser, ensureMasterAdmin, async (req: any, res) => {
+    try {
+      const { userId } = req.params;
+      const { role } = req.body;
+
+      if (!['admin', 'user'].includes(role)) {
+        return res.status(400).json({ message: "Invalid role. Can only set admin or user." });
+      }
+
+      // Cannot change your own role
+      if (userId === req.localUser.id) {
+        return res.status(400).json({ message: "Cannot change your own role" });
+      }
+
+      await storage.updateUserRole(userId, role);
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Role update error:', err);
+      res.status(500).json({ message: "Failed to update role" });
+    }
   });
 
   return httpServer;

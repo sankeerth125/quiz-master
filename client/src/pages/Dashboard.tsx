@@ -1,11 +1,10 @@
 import { useSchedules, useResults } from "@/hooks/use-exam";
 import { useAuth } from "@/hooks/use-auth";
 import { Link } from "wouter";
-import { Clock, Calendar, CheckCircle2, Trophy } from "lucide-react";
+import { Clock, Calendar, CheckCircle2, Trophy, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { useStartExam } from "@/hooks/use-exam";
 
@@ -74,7 +73,7 @@ export default function Dashboard() {
               <CardContent className="flex flex-col items-center justify-center py-12 text-center">
                 <Clock className="w-12 h-12 text-muted-foreground mb-3 opacity-50" />
                 <p className="text-muted-foreground font-medium">No upcoming exams scheduled</p>
-                <Button variant="link" asChild className="mt-2">
+                <Button variant="ghost" asChild className="mt-2">
                   <Link href="/">Browse Available Tests</Link>
                 </Button>
               </CardContent>
@@ -145,7 +144,7 @@ export default function Dashboard() {
             results.map((result) => {
               const percentage = Math.round((result.score / result.totalQuestions) * 100);
               return (
-                <Card key={result.scheduleId} className="p-4">
+                <Card key={result.scheduleId} className="p-4" data-testid={`card-result-${result.scheduleId}`}>
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="space-y-1">
                       <h4 className="font-medium">{result.mockSetTitle}</h4>
@@ -171,6 +170,14 @@ export default function Dashboard() {
                       >
                         {percentage}%
                       </Badge>
+                      {result.attemptId && (
+                        <Button variant="outline" size="sm" asChild data-testid={`button-review-${result.attemptId}`}>
+                          <Link href={`/exam/${result.attemptId}/review`}>
+                            <Eye className="w-4 h-4 mr-1" />
+                            Review
+                          </Link>
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </Card>

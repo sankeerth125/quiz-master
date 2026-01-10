@@ -20,8 +20,8 @@ export default function Admin() {
   const [desc, setDesc] = useState("");
   const [open, setOpen] = useState(false);
 
-  // Redirect if not admin
-  if (user && user.role !== "admin") {
+  // Redirect if not admin or masterAdmin
+  if (user && user.role !== "admin" && user.role !== "masterAdmin") {
     setLocation("/dashboard");
     return null;
   }

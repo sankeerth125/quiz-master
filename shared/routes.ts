@@ -172,6 +172,7 @@ export const api = {
       responses: {
         200: z.array(z.object({
           scheduleId: z.number(),
+          attemptId: z.number().nullable(),
           mockSetTitle: z.string(),
           mockSetId: z.number(),
           completedAt: z.string(),

@@ -23,6 +23,7 @@ export const mockSets = pgTable("mock_sets", {
   description: text("description"),
   price: real("price").default(0).notNull(), // 0 for free
   durationMinutes: integer("duration_minutes").default(60).notNull(),
+  createdBy: varchar("created_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -121,7 +122,7 @@ export const insertNamespaceSchema = createInsertSchema(namespaces).omit({ id: t
 export const insertMockSetSchema = createInsertSchema(mockSets).omit({ id: true, createdAt: true });
 export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true });
 export const insertPurchaseSchema = createInsertSchema(purchases).omit({ id: true, createdAt: true });
-export const insertScheduleSchema = createInsertSchema(schedules).omit({ id: true, createdAt: true, status: true });
+export const insertScheduleSchema = createInsertSchema(schedules).omit({ id: true, createdAt: true, status: true, userId: true });
 export const insertAttemptSchema = createInsertSchema(attempts).omit({ id: true, startedAt: true, endedAt: true, score: true, isSubmitted: true });
 export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, isCorrect: true });
 

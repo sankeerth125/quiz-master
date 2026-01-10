@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
 
 interface UserWithRole extends User {
-  role: "admin" | "user";
+  role: "masterAdmin" | "admin" | "user";
 }
 
 async function fetchUser(): Promise<UserWithRole | null> {

@@ -64,6 +64,7 @@ export interface IStorage {
   // Results
   getResults(userId: string): Promise<Array<{
     scheduleId: number;
+    attemptId: number | null;
     mockSetTitle: string;
     mockSetId: number;
     completedAt: string;
@@ -221,12 +222,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateUserRole(userId: string, role: string): Promise<void> {
-    await db.update(users).set({ role: role as "admin" | "user" }).where(eq(users.id, userId));
+    await db.update(users).set({ role: role as "masterAdmin" | "admin" | "user" }).where(eq(users.id, userId));
   }
 
   // Results
   async getResults(userId: string): Promise<Array<{
     scheduleId: number;
+    attemptId: number | null;
     mockSetTitle: string;
     mockSetId: number;
     completedAt: string;
@@ -246,6 +248,7 @@ export class DatabaseStorage implements IStorage {
       
       return {
         scheduleId: row.schedules.id,
+        attemptId: attempt?.id || null,
         mockSetTitle: mockSet.title,
         mockSetId: mockSet.id,
         completedAt: attempt?.endedAt?.toISOString() || row.schedules.scheduledAt.toISOString(),

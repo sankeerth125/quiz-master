@@ -7,7 +7,7 @@ import {
   Menu, 
   GraduationCap, 
   ShieldCheck, 
-  User as UserIcon,
+  Users,
   X 
 } from "lucide-react";
 import { useState } from "react";
@@ -21,13 +21,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "masterAdmin";
+  const isMasterAdmin = user?.role === "masterAdmin";
 
   const navigation = [
     { name: "Home", href: "/", icon: BookOpen },
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     ...(isAdmin ? [
       { name: "Admin Panel", href: "/admin", icon: ShieldCheck },
+    ] : []),
+    ...(isMasterAdmin ? [
+      { name: "User Management", href: "/admin/users", icon: Users },
     ] : []),
   ];
 

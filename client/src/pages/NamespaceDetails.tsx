@@ -1,5 +1,5 @@
 import { useRoute, Link, useLocation } from "wouter";
-import { useMockSets, usePurchaseMockSet } from "@/hooks/use-mock-sets";
+import { useMockSets } from "@/hooks/use-mock-sets";
 import { useCreateSchedule, useStartExam } from "@/hooks/use-exam";
 import { usePurchaseMockSet as usePurchase } from "@/hooks/use-payments";
 import { useAuth } from "@/hooks/use-auth";
@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useState } from "react";
+import { useState, ChangeEvent } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function NamespaceDetails() {
@@ -22,7 +22,7 @@ export default function NamespaceDetails() {
   const { mutate: startExam, isPending: isStarting } = useStartExam();
   const { user } = useAuth();
   const { toast } = useToast();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "masterAdmin";
   
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedMockSet, setSelectedMockSet] = useState<any>(null);
@@ -38,7 +38,7 @@ export default function NamespaceDetails() {
     if (!selectedMockSet || !scheduleDate) return;
     schedule({ 
       mockSetId: selectedMockSet.id, 
-      scheduledAt: new Date(scheduleDate).toISOString() 
+      scheduledAt: new Date(scheduleDate)
     }, {
       onSuccess: () => {
         setDialogOpen(false);
@@ -53,7 +53,7 @@ export default function NamespaceDetails() {
     const now = new Date();
     schedule({ 
       mockSetId: selectedMockSet.id, 
-      scheduledAt: now.toISOString() 
+      scheduledAt: now
     }, {
       onSuccess: (data) => {
         setDialogOpen(false);
@@ -164,8 +164,9 @@ export default function NamespaceDetails() {
                 id="date"
                 type="datetime-local"
                 value={scheduleDate}
-                onChange={(e) => setScheduleDate(e.target.value)}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setScheduleDate(e.target.value)}
                 min={new Date().toISOString().slice(0, 16)}
+                className="bg-background text-foreground border-input [color-scheme:light] dark:[color-scheme:dark]"
                 data-testid="input-schedule-datetime"
               />
             </div>
