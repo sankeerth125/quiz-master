@@ -2,6 +2,7 @@ import {
   users,
   namespaces, 
   mockSets, 
+  sections,
   questions, 
   purchases, 
   schedules, 
@@ -10,11 +11,13 @@ import {
   type User,
   type Namespace,
   type MockSet,
+  type Section,
   type Question,
   type Purchase,
   type Schedule,
   type Attempt,
   type Answer,
+  type InsertSection,
   type InsertQuestion
 } from "@shared/schema";
 import { db } from "./db";
@@ -33,6 +36,13 @@ export interface IStorage {
   createMockSet(data: any): Promise<MockSet>;
   updateMockSet(id: number, data: Partial<{title: string; description: string; price: number; durationMinutes: number}>): Promise<MockSet | undefined>;
   deleteMockSet(id: number): Promise<void>;
+
+  // Sections
+  getSections(mockSetId: number): Promise<Section[]>;
+  getSection(id: number): Promise<Section | undefined>;
+  createSection(data: InsertSection): Promise<Section>;
+  updateSection(id: number, data: Partial<{name: string; type: "aptitude" | "reasoning" | "coding"; order: number}>): Promise<Section | undefined>;
+  deleteSection(id: number): Promise<void>;
 
   // Questions
   getQuestions(mockSetId: number): Promise<Question[]>;
@@ -131,7 +141,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteMockSet(id: number): Promise<void> {
-    // Delete in order: answers -> attempts -> schedules -> questions -> purchases -> mockSet
+    // Delete in order: answers -> attempts -> schedules -> questions -> sections -> purchases -> mockSet
     const mockQuestions = await db.select({ id: questions.id }).from(questions).where(eq(questions.mockSetId, id));
     const questionIds = mockQuestions.map(q => q.id);
     
@@ -145,8 +155,35 @@ export class DatabaseStorage implements IStorage {
     }
     await db.delete(schedules).where(eq(schedules.mockSetId, id));
     await db.delete(questions).where(eq(questions.mockSetId, id));
+    await db.delete(sections).where(eq(sections.mockSetId, id));
     await db.delete(purchases).where(eq(purchases.mockSetId, id));
     await db.delete(mockSets).where(eq(mockSets.id, id));
+  }
+
+  // Sections
+  async getSections(mockSetId: number): Promise<Section[]> {
+    return await db.select().from(sections).where(eq(sections.mockSetId, mockSetId));
+  }
+
+  async getSection(id: number): Promise<Section | undefined> {
+    const [section] = await db.select().from(sections).where(eq(sections.id, id));
+    return section;
+  }
+
+  async createSection(data: InsertSection): Promise<Section> {
+    const [section] = await db.insert(sections).values(data).returning();
+    return section;
+  }
+
+  async updateSection(id: number, data: Partial<{name: string; type: "aptitude" | "reasoning" | "coding"; order: number}>): Promise<Section | undefined> {
+    const [section] = await db.update(sections).set(data).where(eq(sections.id, id)).returning();
+    return section;
+  }
+
+  async deleteSection(id: number): Promise<void> {
+    // First remove sectionId from questions in this section
+    await db.update(questions).set({ sectionId: null }).where(eq(questions.sectionId, id));
+    await db.delete(sections).where(eq(sections.id, id));
   }
 
   // Questions

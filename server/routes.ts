@@ -216,6 +216,74 @@ export async function registerRoutes(
     }
   });
 
+  // === Sections ===
+  app.get(api.sections.list.path, async (req, res) => {
+    const sectionsList = await storage.getSections(Number(req.params.mockSetId));
+    res.json(sectionsList);
+  });
+
+  app.post(api.sections.create.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const mockSetId = Number(req.params.mockSetId);
+      const mock = await storage.getMockSet(mockSetId);
+      if (!mock) return res.status(404).json({ message: "Mock Set not found" });
+      
+      if (!canEdit(req, mock.createdBy)) {
+        return res.status(403).json({ message: "You can only add sections to your own mock tests" });
+      }
+      
+      const input = api.sections.create.input.parse(req.body);
+      const section = await storage.createSection({ ...input, mockSetId });
+      res.status(201).json(section);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  app.patch(api.sections.update.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const sectionId = Number(req.params.id);
+      const section = await storage.getSection(sectionId);
+      if (!section) return res.status(404).json({ message: "Section not found" });
+      
+      const mock = await storage.getMockSet(section.mockSetId);
+      if (!mock || !canEdit(req, mock.createdBy)) {
+        return res.status(403).json({ message: "You can only edit sections in your own mock tests" });
+      }
+      
+      const input = api.sections.update.input.parse(req.body);
+      const updated = await storage.updateSection(sectionId, input);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  app.delete(api.sections.delete.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const sectionId = Number(req.params.id);
+      const section = await storage.getSection(sectionId);
+      if (!section) return res.status(404).json({ message: "Section not found" });
+      
+      const mock = await storage.getMockSet(section.mockSetId);
+      if (!mock || !canEdit(req, mock.createdBy)) {
+        return res.status(403).json({ message: "You can only delete sections in your own mock tests" });
+      }
+      
+      await storage.deleteSection(sectionId);
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Delete section error:", err);
+      res.status(500).json({ message: "Failed to delete section" });
+    }
+  });
+
   // === Questions ===
   app.get(api.questions.list.path, async (req, res) => {
     const questions = await storage.getQuestions(Number(req.params.mockSetId));
@@ -232,6 +300,120 @@ export async function registerRoutes(
         return res.status(400).json({ message: err.errors[0].message });
       }
       throw err;
+    }
+  });
+
+  // === Code Execution (using Piston API) ===
+  const pistonLanguageMap: Record<string, { language: string; version: string }> = {
+    java: { language: "java", version: "15.0.2" },
+    python: { language: "python", version: "3.10.0" },
+    c: { language: "c", version: "10.2.0" },
+    cpp: { language: "c++", version: "10.2.0" },
+    javascript: { language: "javascript", version: "18.15.0" }
+  };
+
+  app.post(api.codeExecution.run.path, isAuthenticated, ensureUser, async (req: any, res) => {
+    try {
+      const input = api.codeExecution.run.input.parse(req.body);
+      const { language, code, input: stdin } = input;
+      
+      const langConfig = pistonLanguageMap[language];
+      if (!langConfig) {
+        return res.status(400).json({ message: "Unsupported language" });
+      }
+      
+      const startTime = Date.now();
+      
+      const response = await fetch("https://emkc.org/api/v2/piston/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: langConfig.language,
+          version: langConfig.version,
+          files: [{ content: code }],
+          stdin: stdin || ""
+        })
+      });
+      
+      const result = await response.json();
+      const executionTime = Date.now() - startTime;
+      
+      if (result.run) {
+        res.json({
+          success: !result.run.stderr,
+          output: result.run.stdout || "",
+          error: result.run.stderr || undefined,
+          executionTime
+        });
+      } else {
+        res.json({
+          success: false,
+          output: "",
+          error: result.message || "Execution failed",
+          executionTime
+        });
+      }
+    } catch (err) {
+      console.error("Code execution error:", err);
+      res.status(500).json({ message: "Code execution failed" });
+    }
+  });
+
+  app.post(api.codeExecution.runTestCases.path, isAuthenticated, ensureUser, async (req: any, res) => {
+    try {
+      const input = api.codeExecution.runTestCases.input.parse(req.body);
+      const { language, code, testCases } = input;
+      
+      const langConfig = pistonLanguageMap[language];
+      if (!langConfig) {
+        return res.status(400).json({ message: "Unsupported language" });
+      }
+      
+      const results = [];
+      let passed = 0;
+      
+      for (const testCase of testCases) {
+        try {
+          const response = await fetch("https://emkc.org/api/v2/piston/execute", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              language: langConfig.language,
+              version: langConfig.version,
+              files: [{ content: code }],
+              stdin: testCase.input
+            })
+          });
+          
+          const result = await response.json();
+          const actualOutput = (result.run?.stdout || "").trim();
+          const expectedOutput = testCase.expectedOutput.trim();
+          const isPassed = actualOutput === expectedOutput;
+          
+          if (isPassed) passed++;
+          
+          results.push({
+            input: testCase.input,
+            expectedOutput: testCase.expectedOutput,
+            actualOutput,
+            passed: isPassed,
+            error: result.run?.stderr || undefined
+          });
+        } catch (err) {
+          results.push({
+            input: testCase.input,
+            expectedOutput: testCase.expectedOutput,
+            actualOutput: "",
+            passed: false,
+            error: "Execution failed"
+          });
+        }
+      }
+      
+      res.json({ passed, total: testCases.length, results });
+    } catch (err) {
+      console.error("Test cases execution error:", err);
+      res.status(500).json({ message: "Test execution failed" });
     }
   });
 

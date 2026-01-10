@@ -27,14 +27,27 @@ export const mockSets = pgTable("mock_sets", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const sections = pgTable("sections", {
+  id: serial("id").primaryKey(),
+  mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
+  name: text("name").notNull(),
+  type: text("type", { enum: ["aptitude", "reasoning", "coding"] }).notNull(),
+  order: integer("order").default(0).notNull(),
+});
+
 export const questions = pgTable("questions", {
   id: serial("id").primaryKey(),
   mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
-  type: text("type", { enum: ["MCQ", "NAT"] }).notNull(),
+  sectionId: integer("section_id").references(() => sections.id),
+  type: text("type", { enum: ["MCQ", "NAT", "CODING"] }).notNull(),
   questionText: text("question_text").notNull(),
-  options: jsonb("options"), // Array of strings for MCQ, null for NAT
+  options: jsonb("options"), // Array of strings for MCQ, null for NAT/CODING
   correctAnswer: text("correct_answer").notNull(), // Store as string even for NAT
   marks: integer("marks").default(1).notNull(),
+  // Coding question specific fields
+  codeTemplate: jsonb("code_template"), // { java: "...", python: "...", etc }
+  testCases: jsonb("test_cases"), // [{ input: "...", expectedOutput: "..." }]
+  allowedLanguages: jsonb("allowed_languages"), // ["java", "python", "c", "cpp", "javascript"]
 });
 
 export const purchases = pgTable("purchases", {
@@ -88,11 +101,18 @@ export const namespacesRelations = relations(namespaces, ({ one, many }) => ({
 
 export const mockSetsRelations = relations(mockSets, ({ one, many }) => ({
   namespace: one(namespaces, { fields: [mockSets.namespaceId], references: [namespaces.id] }),
+  sections: many(sections),
+  questions: many(questions),
+}));
+
+export const sectionsRelations = relations(sections, ({ one, many }) => ({
+  mockSet: one(mockSets, { fields: [sections.mockSetId], references: [mockSets.id] }),
   questions: many(questions),
 }));
 
 export const questionsRelations = relations(questions, ({ one }) => ({
   mockSet: one(mockSets, { fields: [questions.mockSetId], references: [mockSets.id] }),
+  section: one(sections, { fields: [questions.sectionId], references: [sections.id] }),
 }));
 
 export const purchasesRelations = relations(purchases, ({ one }) => ({
@@ -121,6 +141,7 @@ export const answersRelations = relations(answers, ({ one }) => ({
 
 export const insertNamespaceSchema = createInsertSchema(namespaces).omit({ id: true, createdAt: true, createdBy: true });
 export const insertMockSetSchema = createInsertSchema(mockSets).omit({ id: true, createdAt: true });
+export const insertSectionSchema = createInsertSchema(sections).omit({ id: true });
 export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true });
 export const insertPurchaseSchema = createInsertSchema(purchases).omit({ id: true, createdAt: true });
 export const insertScheduleSchema = createInsertSchema(schedules).omit({ id: true, createdAt: true, status: true, userId: true });
@@ -132,10 +153,24 @@ export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, i
 // User type is exported from ./models/auth.ts
 export type Namespace = typeof namespaces.$inferSelect;
 export type MockSet = typeof mockSets.$inferSelect;
+export type Section = typeof sections.$inferSelect;
 export type Question = typeof questions.$inferSelect;
 export type Purchase = typeof purchases.$inferSelect;
 export type Schedule = typeof schedules.$inferSelect;
 export type Attempt = typeof attempts.$inferSelect;
 export type Answer = typeof answers.$inferSelect;
 
+export type InsertSection = z.infer<typeof insertSectionSchema>;
 export type InsertQuestion = z.infer<typeof insertQuestionSchema>;
+
+// Coding question types
+export type TestCase = {
+  input: string;
+  expectedOutput: string;
+};
+
+export type CodeTemplate = {
+  [language: string]: string;
+};
+
+export type SupportedLanguage = "java" | "python" | "c" | "cpp" | "javascript";

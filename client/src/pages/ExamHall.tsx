@@ -8,8 +8,9 @@ import { Card } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { AlertTriangle, Clock, MonitorX, LayoutGrid } from "lucide-react";
+import { AlertTriangle, Clock, MonitorX, LayoutGrid, Code } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import CodeEditor from "@/components/CodeEditor";
 
 // Fetch exam state (questions, remaining time, etc.)
 // In a real app, useStartExam returns this, but on refresh we need to refetch
@@ -30,6 +31,7 @@ export default function ExamHall() {
   const [questions, setQuestions] = useState<any[]>([]);
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [codeAnswers, setCodeAnswers] = useState<Record<number, { code: string; language: string }>>({});
   const [timeLeft, setTimeLeft] = useState(3600); // 1 hour default, should come from API
   const [warningCount, setWarningCount] = useState(0);
   const [showWarning, setShowWarning] = useState(false);
@@ -197,6 +199,26 @@ export default function ExamHall() {
                      </div>
                    ))}
                  </RadioGroup>
+               ) : currentQ.type === "CODING" ? (
+                 <div className="space-y-4">
+                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                     <Code className="w-4 h-4" />
+                     Write your solution below and run tests to verify
+                   </div>
+                   <CodeEditor
+                     questionId={currentQ.id}
+                     allowedLanguages={currentQ.allowedLanguages || ["python", "java", "c", "cpp", "javascript"]}
+                     testCases={currentQ.testCases || []}
+                     codeTemplate={currentQ.codeTemplate}
+                     initialCode={codeAnswers[currentQ.id]?.code}
+                     initialLanguage={codeAnswers[currentQ.id]?.language}
+                     onCodeChange={(code, language) => {
+                       setCodeAnswers(prev => ({ ...prev, [currentQ.id]: { code, language } }));
+                       // Save code answer as JSON string
+                       handleAnswer(JSON.stringify({ code, language }));
+                     }}
+                   />
+                 </div>
                ) : (
                  <div className="space-y-4">
                    <Label>Your Answer:</Label>
@@ -218,8 +240,9 @@ export default function ExamHall() {
                </div>
                <div className="flex flex-wrap gap-2">
                  {questions.map((q, idx) => {
-                   const isAnswered = !!answers[q.id];
+                   const isAnswered = q.type === "CODING" ? !!codeAnswers[q.id]?.code : !!answers[q.id];
                    const isCurrent = currentQIndex === idx;
+                   const isCoding = q.type === "CODING";
                    return (
                      <button
                        key={q.id}
@@ -229,11 +252,13 @@ export default function ExamHall() {
                          ${isCurrent ? "ring-2 ring-primary ring-offset-1" : ""}
                          ${isAnswered 
                             ? "bg-primary text-primary-foreground" 
-                            : "bg-white dark:bg-muted border text-muted-foreground"
+                            : isCoding
+                              ? "bg-green-100 dark:bg-green-900/30 border-green-200 border text-green-700 dark:text-green-400"
+                              : "bg-white dark:bg-muted border text-muted-foreground"
                          }
                        `}
                      >
-                       {idx + 1}
+                       {isCoding ? <Code className="w-3 h-3" /> : idx + 1}
                      </button>
                    );
                  })}
@@ -268,8 +293,9 @@ export default function ExamHall() {
            
            <div className="grid grid-cols-4 gap-3">
              {questions.map((q, idx) => {
-               const isAnswered = !!answers[q.id];
+               const isAnswered = q.type === "CODING" ? !!codeAnswers[q.id]?.code : !!answers[q.id];
                const isCurrent = currentQIndex === idx;
+               const isCoding = q.type === "CODING";
                return (
                  <button
                    key={q.id}
@@ -279,11 +305,13 @@ export default function ExamHall() {
                      ${isCurrent ? "ring-2 ring-primary ring-offset-2" : ""}
                      ${isAnswered 
                         ? "bg-primary text-primary-foreground shadow-sm" 
-                        : "bg-white border text-muted-foreground hover:bg-muted"
+                        : isCoding
+                          ? "bg-green-100 dark:bg-green-900/30 border-green-200 border text-green-700 dark:text-green-400 hover:bg-green-200"
+                          : "bg-white border text-muted-foreground hover:bg-muted"
                      }
                    `}
                  >
-                   {idx + 1}
+                   {isCoding ? <Code className="w-4 h-4" /> : idx + 1}
                  </button>
                );
              })}
@@ -295,6 +323,9 @@ export default function ExamHall() {
              </div>
              <div className="flex items-center gap-2 text-sm text-muted-foreground">
                <div className="w-3 h-3 rounded-full bg-white border" /> Not Answered
+             </div>
+             <div className="flex items-center gap-2 text-sm text-muted-foreground">
+               <div className="w-3 h-3 rounded-full bg-green-100 border-green-200 border" /> Coding Question
              </div>
            </div>
         </aside>

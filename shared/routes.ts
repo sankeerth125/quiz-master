@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { 
   insertNamespaceSchema, 
   insertMockSetSchema, 
+  insertSectionSchema,
   insertQuestionSchema, 
   insertScheduleSchema,
   insertAnswerSchema,
   namespaces,
   mockSets,
+  sections,
   questions,
   schedules,
   attempts,
@@ -99,6 +101,51 @@ export const api = {
       responses: {
         200: z.custom<typeof mockSets.$inferSelect>(),
         400: errorSchemas.validation,
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    }
+  },
+
+  // === Sections ===
+  sections: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/mock-sets/:mockSetId/sections',
+      responses: {
+        200: z.array(z.custom<typeof sections.$inferSelect>()),
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/mock-sets/:mockSetId/sections',
+      input: insertSectionSchema.omit({ mockSetId: true }),
+      responses: {
+        201: z.custom<typeof sections.$inferSelect>(),
+        400: errorSchemas.validation,
+        403: errorSchemas.unauthorized,
+      },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/sections/:id',
+      input: z.object({
+        name: z.string().optional(),
+        type: z.enum(["aptitude", "reasoning", "coding"]).optional(),
+        order: z.number().optional(),
+      }),
+      responses: {
+        200: z.custom<typeof sections.$inferSelect>(),
+        400: errorSchemas.validation,
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/sections/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
         403: errorSchemas.unauthorized,
         404: errorSchemas.notFound,
       },
@@ -244,6 +291,56 @@ export const api = {
           totalQuestions: z.number(), 
           correctAnswers: z.number() 
         }),
+      },
+    }
+  },
+
+  // === Code Execution ===
+  codeExecution: {
+    run: {
+      method: 'POST' as const,
+      path: '/api/code/run',
+      input: z.object({
+        language: z.enum(["java", "python", "c", "cpp", "javascript"]),
+        code: z.string(),
+        input: z.string().optional(),
+      }),
+      responses: {
+        200: z.object({
+          success: z.boolean(),
+          output: z.string(),
+          error: z.string().optional(),
+          executionTime: z.number().optional(),
+        }),
+        400: errorSchemas.validation,
+        500: errorSchemas.internal,
+      },
+    },
+    runTestCases: {
+      method: 'POST' as const,
+      path: '/api/code/test',
+      input: z.object({
+        language: z.enum(["java", "python", "c", "cpp", "javascript"]),
+        code: z.string(),
+        testCases: z.array(z.object({
+          input: z.string(),
+          expectedOutput: z.string(),
+        })),
+      }),
+      responses: {
+        200: z.object({
+          passed: z.number(),
+          total: z.number(),
+          results: z.array(z.object({
+            input: z.string(),
+            expectedOutput: z.string(),
+            actualOutput: z.string(),
+            passed: z.boolean(),
+            error: z.string().optional(),
+          })),
+        }),
+        400: errorSchemas.validation,
+        500: errorSchemas.internal,
       },
     }
   }
