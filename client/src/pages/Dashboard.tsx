@@ -28,7 +28,7 @@ export default function Dashboard() {
     <div className="space-y-6 md:space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-display font-bold">Welcome back, {user?.firstName || user?.email || "User"}</h1>
+          <h1 className="text-2xl md:text-3xl font-display font-bold">Welcome back, {user?.firstName || "User"}</h1>
           <p className="text-muted-foreground mt-1 text-sm md:text-base">Here is an overview of your learning progress.</p>
         </div>
         <Button asChild className="w-full sm:w-auto">

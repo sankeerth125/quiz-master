@@ -70,8 +70,8 @@ export default function UserManagement() {
     if (user.firstName && user.lastName) {
       return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
     }
-    if (user.email) {
-      return user.email[0].toUpperCase();
+    if (user.firstName) {
+      return user.firstName[0].toUpperCase();
     }
     return "U";
   };
@@ -103,13 +103,13 @@ export default function UserManagement() {
                     <div className="flex items-center gap-2">
                       {getRoleIcon(u.role)}
                       <span className="font-medium">
-                        {u.firstName && u.lastName 
-                          ? `${u.firstName} ${u.lastName}` 
-                          : u.email || "Unknown User"}
+                        {u.firstName 
+                          ? `${u.firstName}${u.lastName ? ` ${u.lastName}` : ''}` 
+                          : "User"}
                       </span>
                       {getRoleBadge(u.role)}
                     </div>
-                    <p className="text-sm text-muted-foreground">{u.email}</p>
+                    <p className="text-sm text-muted-foreground capitalize">{u.role}</p>
                   </div>
                 </div>
 
