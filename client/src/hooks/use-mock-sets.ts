@@ -97,3 +97,51 @@ export function useCreateQuestion() {
     },
   });
 }
+
+export function useDeleteMockSet() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/mock-sets/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to delete mock set");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.mockSets.list.path] });
+      toast({ title: "Deleted", description: "Mock set has been deleted." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
+export function useLeaderboard(mockSetId: number) {
+  return useQuery({
+    queryKey: ["/api/mock-sets/leaderboard", mockSetId],
+    queryFn: async () => {
+      const res = await fetch(`/api/mock-sets/${mockSetId}/leaderboard`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch leaderboard");
+      return res.json() as Promise<Array<{
+        rank: number;
+        userId: string;
+        userName: string;
+        userEmail: string;
+        score: number;
+        totalQuestions: number;
+        completedAt: string;
+        durationSeconds: number;
+      }>>;
+    },
+    enabled: !!mockSetId,
+  });
+}

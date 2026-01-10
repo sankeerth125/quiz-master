@@ -60,6 +60,33 @@ export function useCreateSchedule() {
   });
 }
 
+export function useCancelSchedule() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (scheduleId: number) => {
+      const res = await fetch(`/api/schedules/${scheduleId}/cancel`, {
+        method: "POST",
+        credentials: "include",
+      });
+      
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to cancel schedule");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.schedules.list.path] });
+      toast({ title: "Cancelled", description: "Your exam has been cancelled." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
 // --- Exam Execution ---
 
 export function useStartExam() {

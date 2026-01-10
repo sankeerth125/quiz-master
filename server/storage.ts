@@ -18,7 +18,7 @@ import {
   type InsertQuestion
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, lt, desc, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Namespaces
@@ -31,6 +31,7 @@ export interface IStorage {
   getAllMockSets(): Promise<MockSet[]>;
   getMockSet(id: number): Promise<MockSet | undefined>;
   createMockSet(data: any): Promise<MockSet>;
+  deleteMockSet(id: number): Promise<void>;
 
   // Questions
   getQuestions(mockSetId: number): Promise<Question[]>;
@@ -44,7 +45,9 @@ export interface IStorage {
   createSchedule(data: any): Promise<Schedule>;
   getSchedules(userId: string): Promise<(Schedule & { mockSet: MockSet })[]>;
   getSchedule(id: number): Promise<Schedule | undefined>;
-  updateScheduleStatus(id: number, status: "scheduled" | "completed" | "missed"): Promise<void>;
+  updateScheduleStatus(id: number, status: "scheduled" | "completed" | "missed" | "cancelled"): Promise<void>;
+  cancelSchedule(id: number): Promise<void>;
+  expireStaleSchedules(): Promise<void>;
 
   // Attempts
   createAttempt(scheduleId: number): Promise<Attempt>;
@@ -71,6 +74,18 @@ export interface IStorage {
     score: number;
     totalQuestions: number;
     durationMinutes: number;
+  }>>;
+
+  // Leaderboard
+  getLeaderboard(mockSetId: number): Promise<Array<{
+    rank: number;
+    userId: string;
+    userName: string;
+    userEmail: string;
+    score: number;
+    totalQuestions: number;
+    completedAt: string;
+    durationSeconds: number;
   }>>;
 }
 
@@ -107,6 +122,25 @@ export class DatabaseStorage implements IStorage {
   async createMockSet(data: any): Promise<MockSet> {
     const [mock] = await db.insert(mockSets).values(data).returning();
     return mock;
+  }
+
+  async deleteMockSet(id: number): Promise<void> {
+    // Delete in order: answers -> attempts -> schedules -> questions -> purchases -> mockSet
+    const mockQuestions = await db.select({ id: questions.id }).from(questions).where(eq(questions.mockSetId, id));
+    const questionIds = mockQuestions.map(q => q.id);
+    
+    const mockSchedules = await db.select({ id: schedules.id }).from(schedules).where(eq(schedules.mockSetId, id));
+    for (const schedule of mockSchedules) {
+      const scheduleAttempts = await db.select({ id: attempts.id }).from(attempts).where(eq(attempts.scheduleId, schedule.id));
+      for (const attempt of scheduleAttempts) {
+        await db.delete(answers).where(eq(answers.attemptId, attempt.id));
+      }
+      await db.delete(attempts).where(eq(attempts.scheduleId, schedule.id));
+    }
+    await db.delete(schedules).where(eq(schedules.mockSetId, id));
+    await db.delete(questions).where(eq(questions.mockSetId, id));
+    await db.delete(purchases).where(eq(purchases.mockSetId, id));
+    await db.delete(mockSets).where(eq(mockSets.id, id));
   }
 
   // Questions
@@ -150,8 +184,35 @@ export class DatabaseStorage implements IStorage {
     return schedule;
   }
 
-  async updateScheduleStatus(id: number, status: "scheduled" | "completed" | "missed"): Promise<void> {
+  async updateScheduleStatus(id: number, status: "scheduled" | "completed" | "missed" | "cancelled"): Promise<void> {
     await db.update(schedules).set({ status }).where(eq(schedules.id, id));
+  }
+
+  async cancelSchedule(id: number): Promise<void> {
+    await db.update(schedules).set({ status: "cancelled" }).where(eq(schedules.id, id));
+  }
+
+  async expireStaleSchedules(): Promise<void> {
+    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+    
+    // Find schedules that are past their start time + 30 minutes and haven't been started
+    const staleSchedules = await db.select({ id: schedules.id })
+      .from(schedules)
+      .leftJoin(attempts, eq(attempts.scheduleId, schedules.id))
+      .where(
+        and(
+          eq(schedules.status, "scheduled"),
+          lt(schedules.scheduledAt, thirtyMinutesAgo)
+        )
+      );
+
+    // Filter out those that have attempts
+    for (const schedule of staleSchedules) {
+      const [existingAttempt] = await db.select().from(attempts).where(eq(attempts.scheduleId, schedule.id));
+      if (!existingAttempt) {
+        await db.update(schedules).set({ status: "missed" }).where(eq(schedules.id, schedule.id));
+      }
+    }
   }
 
   // Attempts
@@ -259,6 +320,47 @@ export class DatabaseStorage implements IStorage {
     }));
 
     return results;
+  }
+
+  // Leaderboard
+  async getLeaderboard(mockSetId: number): Promise<Array<{
+    rank: number;
+    userId: string;
+    userName: string;
+    userEmail: string;
+    score: number;
+    totalQuestions: number;
+    completedAt: string;
+    durationSeconds: number;
+  }>> {
+    // Get all completed attempts for this mock set
+    const mockSchedules = await db.select()
+      .from(schedules)
+      .where(and(eq(schedules.mockSetId, mockSetId), eq(schedules.status, "completed")))
+      .leftJoin(attempts, eq(attempts.scheduleId, schedules.id))
+      .leftJoin(users, eq(schedules.userId, users.id));
+
+    const questionCount = await db.select().from(questions).where(eq(questions.mockSetId, mockSetId));
+    const totalQuestions = questionCount.length;
+
+    const results = mockSchedules
+      .filter(row => row.attempts?.isSubmitted)
+      .map(row => ({
+        userId: row.schedules.userId,
+        userName: row.users?.firstName && row.users?.lastName 
+          ? `${row.users.firstName} ${row.users.lastName}` 
+          : row.users?.firstName || row.users?.email || "Unknown",
+        userEmail: row.users?.email || "",
+        score: row.attempts?.score || 0,
+        totalQuestions,
+        completedAt: row.attempts?.endedAt?.toISOString() || "",
+        durationSeconds: row.attempts?.startedAt && row.attempts?.endedAt 
+          ? Math.floor((row.attempts.endedAt.getTime() - row.attempts.startedAt.getTime()) / 1000)
+          : 0
+      }))
+      .sort((a, b) => b.score - a.score || a.durationSeconds - b.durationSeconds);
+
+    return results.map((r, index) => ({ ...r, rank: index + 1 }));
   }
 }
 

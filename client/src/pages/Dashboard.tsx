@@ -1,18 +1,20 @@
-import { useSchedules, useResults } from "@/hooks/use-exam";
+import { useSchedules, useResults, useCancelSchedule } from "@/hooks/use-exam";
 import { useAuth } from "@/hooks/use-auth";
 import { Link } from "wouter";
-import { Clock, Calendar, CheckCircle2, Trophy, Eye } from "lucide-react";
+import { Clock, Calendar, CheckCircle2, Trophy, Eye, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { useStartExam } from "@/hooks/use-exam";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { data: schedules, isLoading } = useSchedules();
   const { data: results, isLoading: isLoadingResults } = useResults();
   const { mutate: startExam, isPending: isStarting } = useStartExam();
+  const { mutate: cancelSchedule, isPending: isCancelling } = useCancelSchedule();
 
   if (isLoading) return <div className="p-8">Loading dashboard...</div>;
 
@@ -120,8 +122,39 @@ export default function Dashboard() {
                         <Badge variant="destructive">Missed</Badge>
                       ) : (
                         <Button variant="secondary" disabled className="w-full md:w-auto">
-                          Starts in {format(scheduledDate, "p")}
+                          Starts at {format(scheduledDate, "p")}
                         </Button>
+                      )}
+                      {!isMissed && !canStart && (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="text-muted-foreground hover:text-destructive"
+                              data-testid={`button-cancel-schedule-${schedule.id}`}
+                            >
+                              <X className="w-4 h-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Cancel Exam?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to cancel this scheduled exam? This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Keep It</AlertDialogCancel>
+                              <AlertDialogAction 
+                                onClick={() => cancelSchedule(schedule.id)}
+                                disabled={isCancelling}
+                              >
+                                {isCancelling ? "Cancelling..." : "Yes, Cancel"}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       )}
                     </div>
                   </div>

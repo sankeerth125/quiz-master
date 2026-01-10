@@ -51,7 +51,7 @@ export const schedules = pgTable("schedules", {
   userId: varchar("user_id").references(() => users.id).notNull(),
   mockSetId: integer("mock_set_id").references(() => mockSets.id).notNull(),
   scheduledAt: timestamp("scheduled_at").notNull(),
-  status: text("status", { enum: ["scheduled", "completed", "missed"] }).default("scheduled").notNull(),
+  status: text("status", { enum: ["scheduled", "completed", "missed", "cancelled"] }).default("scheduled").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

@@ -139,6 +139,46 @@ export async function registerRoutes(
     res.json(mock);
   });
 
+  // Delete mock set (admin who created or master admin)
+  app.delete("/api/mock-sets/:id", isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const mockId = Number(req.params.id);
+      const mock = await storage.getMockSet(mockId);
+      if (!mock) return res.status(404).json({ message: "Mock Set not found" });
+      
+      // Check ownership: master admin can delete any, regular admin only their own
+      if (!canEdit(req, mock.createdBy)) {
+        return res.status(403).json({ message: "You can only delete mock tests you created" });
+      }
+      
+      await storage.deleteMockSet(mockId);
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Delete mock set error:", err);
+      res.status(500).json({ message: "Failed to delete mock set" });
+    }
+  });
+
+  // Get leaderboard for a mock set (admins only)
+  app.get("/api/mock-sets/:id/leaderboard", isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const mockId = Number(req.params.id);
+      const mock = await storage.getMockSet(mockId);
+      if (!mock) return res.status(404).json({ message: "Mock Set not found" });
+      
+      // Master admin can see any, regular admin only their own mock sets
+      if (req.localUser.role !== "masterAdmin" && mock.createdBy !== req.localUser.id) {
+        return res.status(403).json({ message: "You can only view leaderboards for your own mock tests" });
+      }
+      
+      const leaderboard = await storage.getLeaderboard(mockId);
+      res.json(leaderboard);
+    } catch (err) {
+      console.error("Leaderboard error:", err);
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
   // === Questions ===
   app.get(api.questions.list.path, async (req, res) => {
     const questions = await storage.getQuestions(Number(req.params.mockSetId));
@@ -290,8 +330,36 @@ export async function registerRoutes(
   });
 
   app.get(api.schedules.list.path, isAuthenticated, ensureUser, async (req: any, res) => {
+    // Auto-expire stale schedules before listing
+    await storage.expireStaleSchedules();
     const schedules = await storage.getSchedules(req.localUser.id);
     res.json(schedules);
+  });
+
+  // Cancel a scheduled exam (user can only cancel their own)
+  app.post("/api/schedules/:id/cancel", isAuthenticated, ensureUser, async (req: any, res) => {
+    try {
+      const scheduleId = Number(req.params.id);
+      const schedule = await storage.getSchedule(scheduleId);
+      
+      if (!schedule) {
+        return res.status(404).json({ message: "Schedule not found" });
+      }
+      
+      if (schedule.userId !== req.localUser.id) {
+        return res.status(403).json({ message: "You can only cancel your own schedules" });
+      }
+      
+      if (schedule.status !== "scheduled") {
+        return res.status(400).json({ message: "Can only cancel scheduled exams" });
+      }
+      
+      await storage.cancelSchedule(scheduleId);
+      res.json({ success: true });
+    } catch (err) {
+      console.error("Cancel schedule error:", err);
+      res.status(500).json({ message: "Failed to cancel schedule" });
+    }
   });
 
   // === Results ===

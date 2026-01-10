@@ -1,7 +1,7 @@
-import { useRoute } from "wouter";
-import { useMockSet, useQuestions, useCreateQuestion } from "@/hooks/use-mock-sets";
+import { useRoute, useLocation } from "wouter";
+import { useMockSet, useQuestions, useCreateQuestion, useDeleteMockSet, useLeaderboard } from "@/hooks/use-mock-sets";
 import { useState } from "react";
-import { Plus, Check, ListChecks } from "lucide-react";
+import { Plus, Check, ListChecks, Trash2, Trophy, Clock, Medal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,13 +10,34 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
 
 export default function AdminMockSet() {
   const [, params] = useRoute("/admin/mock-set/:id");
+  const [, setLocation] = useLocation();
   const id = parseInt(params?.id || "0");
   const { data: mockSet } = useMockSet(id);
   const { data: questions, isLoading } = useQuestions(id);
   const { mutate: createQuestion, isPending } = useCreateQuestion();
+  const { mutate: deleteMockSet, isPending: isDeleting } = useDeleteMockSet();
+  const { data: leaderboard, isLoading: isLoadingLeaderboard } = useLeaderboard(id);
+  const [activeTab, setActiveTab] = useState("questions");
+
+  const handleDelete = () => {
+    deleteMockSet(id, {
+      onSuccess: () => {
+        setLocation("/admin");
+      }
+    });
+  };
+
+  const formatDuration = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}m ${secs}s`;
+  };
 
   const [open, setOpen] = useState(false);
   const [qType, setQType] = useState<"MCQ" | "NAT">("MCQ");
@@ -50,14 +71,36 @@ export default function AdminMockSet() {
     <div className="space-y-8">
       <div>
         <div className="text-sm text-muted-foreground mb-2">Mock Set / {mockSet?.title}</div>
-        <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-display font-bold">Manage Questions</h1>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button className="gap-2">
-                <Plus className="w-4 h-4" /> Add Question
-              </Button>
-            </DialogTrigger>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-3xl font-display font-bold">Manage Mock Test</h1>
+          <div className="flex gap-2">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="gap-2 text-destructive hover:text-destructive" data-testid="button-delete-mockset">
+                  <Trash2 className="w-4 h-4" /> Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete Mock Test?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will permanently delete this mock test, all questions, and all related exam data. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDelete} disabled={isDeleting}>
+                    {isDeleting ? "Deleting..." : "Yes, Delete"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button className="gap-2">
+                  <Plus className="w-4 h-4" /> Add Question
+                </Button>
+              </DialogTrigger>
             <DialogContent className="max-w-2xl">
               <DialogHeader>
                 <DialogTitle>Add New Question</DialogTitle>
@@ -140,13 +183,24 @@ export default function AdminMockSet() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {isLoading ? (
-          <div>Loading questions...</div>
-        ) : questions?.map((q, idx) => (
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2 mb-6">
+          <TabsTrigger value="questions" className="gap-2">
+            <ListChecks className="w-4 h-4" /> Questions ({questions?.length || 0})
+          </TabsTrigger>
+          <TabsTrigger value="leaderboard" className="gap-2">
+            <Trophy className="w-4 h-4" /> Leaderboard
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="questions" className="space-y-4">
+          {isLoading ? (
+            <div>Loading questions...</div>
+          ) : questions?.map((q, idx) => (
           <Card key={q.id}>
             <CardHeader className="pb-2">
               <div className="flex justify-between items-start">
@@ -187,7 +241,79 @@ export default function AdminMockSet() {
             </CardContent>
           </Card>
         ))}
-      </div>
+        </TabsContent>
+
+        <TabsContent value="leaderboard" className="space-y-4">
+          {isLoadingLeaderboard ? (
+            <div className="text-muted-foreground">Loading leaderboard...</div>
+          ) : leaderboard && leaderboard.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-yellow-500" />
+                  Test Rankings
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {leaderboard.map((entry) => (
+                    <div 
+                      key={entry.userId} 
+                      className={`flex items-center justify-between p-4 rounded-lg border ${
+                        entry.rank === 1 ? "bg-yellow-50 border-yellow-200 dark:bg-yellow-900/20" :
+                        entry.rank === 2 ? "bg-gray-50 border-gray-200 dark:bg-gray-800/20" :
+                        entry.rank === 3 ? "bg-orange-50 border-orange-200 dark:bg-orange-900/20" :
+                        "bg-muted/20"
+                      }`}
+                      data-testid={`leaderboard-entry-${entry.rank}`}
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className={`w-8 h-8 flex items-center justify-center rounded-full font-bold ${
+                          entry.rank === 1 ? "bg-yellow-500 text-white" :
+                          entry.rank === 2 ? "bg-gray-400 text-white" :
+                          entry.rank === 3 ? "bg-orange-500 text-white" :
+                          "bg-muted text-muted-foreground"
+                        }`}>
+                          {entry.rank <= 3 ? <Medal className="w-4 h-4" /> : entry.rank}
+                        </div>
+                        <div>
+                          <div className="font-medium">{entry.userName}</div>
+                          <div className="text-sm text-muted-foreground">{entry.userEmail}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-6 text-right">
+                        <div>
+                          <div className="font-bold text-lg">{entry.score}/{entry.totalQuestions}</div>
+                          <div className="text-xs text-muted-foreground">Score</div>
+                        </div>
+                        <div>
+                          <div className="font-medium flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {formatDuration(entry.durationSeconds)}
+                          </div>
+                          <div className="text-xs text-muted-foreground">Time Taken</div>
+                        </div>
+                        {entry.completedAt && (
+                          <div className="text-sm text-muted-foreground">
+                            {format(new Date(entry.completedAt), "PP")}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="bg-muted/50 border-dashed">
+              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                <Trophy className="w-12 h-12 text-muted-foreground mb-3 opacity-50" />
+                <p className="text-muted-foreground font-medium">No one has completed this test yet</p>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
