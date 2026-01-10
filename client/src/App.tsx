@@ -18,6 +18,9 @@ import AdminNamespace from "@/pages/AdminNamespace";
 import AdminMockSet from "@/pages/AdminMockSet";
 import UserManagement from "@/pages/UserManagement";
 import PaymentCallback from "@/pages/PaymentCallback";
+import Contact from "@/pages/Contact";
+import Terms from "@/pages/Terms";
+import Refunds from "@/pages/Refunds";
 
 function Router() {
   const { user, isLoading } = useAuth();
@@ -52,6 +55,17 @@ function Router() {
 
       {/* Payment Callback */}
       <Route path="/payment-callback" component={PaymentCallback} />
+
+      {/* Static Pages */}
+      <Route path="/contact">
+        <Layout><Contact /></Layout>
+      </Route>
+      <Route path="/terms">
+        <Layout><Terms /></Layout>
+      </Route>
+      <Route path="/refunds">
+        <Layout><Refunds /></Layout>
+      </Route>
 
       {/* Admin Routes */}
       {(user?.role === "admin" || user?.role === "masterAdmin") && (
