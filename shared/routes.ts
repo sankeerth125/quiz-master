@@ -59,6 +59,29 @@ export const api = {
         200: z.custom<typeof namespaces.$inferSelect>(),
         404: errorSchemas.notFound,
       },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/namespaces/:id',
+      input: z.object({
+        name: z.string().optional(),
+        description: z.string().optional(),
+      }),
+      responses: {
+        200: z.custom<typeof namespaces.$inferSelect>(),
+        400: errorSchemas.validation,
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/namespaces/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
     }
   },
 

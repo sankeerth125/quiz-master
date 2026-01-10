@@ -109,6 +109,44 @@ export async function registerRoutes(
     res.json(ns);
   });
 
+  app.patch(api.namespaces.update.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const nsId = Number(req.params.id);
+      const ns = await storage.getNamespace(nsId);
+      if (!ns) return res.status(404).json({ message: "Namespace not found" });
+      
+      if (!canEdit(req, ns.createdBy)) {
+        return res.status(403).json({ message: "You can only edit namespaces you created" });
+      }
+      
+      const input = api.namespaces.update.input.parse(req.body);
+      const updated = await storage.updateNamespace(nsId, input);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
+  app.delete(api.namespaces.delete.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const nsId = Number(req.params.id);
+      const ns = await storage.getNamespace(nsId);
+      if (!ns) return res.status(404).json({ message: "Namespace not found" });
+      
+      if (!canEdit(req, ns.createdBy)) {
+        return res.status(403).json({ message: "You can only delete namespaces you created" });
+      }
+      
+      await storage.deleteNamespace(nsId);
+      res.json({ success: true });
+    } catch (err) {
+      throw err;
+    }
+  });
+
   // === Mock Sets ===
   app.get(api.mockSets.list.path, async (req, res) => {
     const mocks = await storage.getMockSets(Number(req.params.namespaceId));

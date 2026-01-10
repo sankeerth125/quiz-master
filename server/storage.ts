@@ -28,6 +28,8 @@ export interface IStorage {
   getNamespaces(): Promise<Namespace[]>;
   getNamespace(id: number): Promise<Namespace | undefined>;
   createNamespace(data: any): Promise<Namespace>;
+  updateNamespace(id: number, data: Partial<{name: string; description: string}>): Promise<Namespace | undefined>;
+  deleteNamespace(id: number): Promise<void>;
 
   // Mock Sets
   getMockSets(namespaceId: number): Promise<MockSet[]>;
@@ -114,6 +116,20 @@ export class DatabaseStorage implements IStorage {
   async createNamespace(data: any): Promise<Namespace> {
     const [ns] = await db.insert(namespaces).values(data).returning();
     return ns;
+  }
+
+  async updateNamespace(id: number, data: Partial<{name: string; description: string}>): Promise<Namespace | undefined> {
+    const [ns] = await db.update(namespaces).set(data).where(eq(namespaces.id, id)).returning();
+    return ns;
+  }
+
+  async deleteNamespace(id: number): Promise<void> {
+    // Get all mock sets in this namespace and delete them
+    const namespaceMockSets = await db.select({ id: mockSets.id }).from(mockSets).where(eq(mockSets.namespaceId, id));
+    for (const mock of namespaceMockSets) {
+      await this.deleteMockSet(mock.id);
+    }
+    await db.delete(namespaces).where(eq(namespaces.id, id));
   }
 
   // Mock Sets

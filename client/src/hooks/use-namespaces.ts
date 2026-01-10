@@ -1,8 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
-import { insertNamespaceSchema, type Namespace } from "@shared/schema";
+import { insertNamespaceSchema } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
+import { apiRequest } from "@/lib/queryClient";
 
 export function useNamespaces() {
   return useQuery({
@@ -52,6 +53,46 @@ export function useCreateNamespace() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.namespaces.list.path] });
       toast({ title: "Success", description: "Namespace created successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
+export function useUpdateNamespace() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: { name?: string; description?: string } }) => {
+      const url = buildUrl(api.namespaces.update.path, { id });
+      const res = await apiRequest(api.namespaces.update.method, url, data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.namespaces.list.path] });
+      toast({ title: "Success", description: "Namespace updated successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
+export function useDeleteNamespace() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const url = buildUrl(api.namespaces.delete.path, { id });
+      const res = await apiRequest(api.namespaces.delete.method, url);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.namespaces.list.path] });
+      toast({ title: "Success", description: "Namespace deleted successfully" });
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
