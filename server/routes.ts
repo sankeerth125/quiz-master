@@ -261,10 +261,12 @@ export async function registerRoutes(
       });
     } catch (err) {
       if (err instanceof z.ZodError) {
+        console.error("JSON import validation error:", err.errors);
         return res.status(400).json({ message: err.errors[0].message });
       }
       console.error("JSON import error:", err);
-      res.status(500).json({ message: "Failed to import test" });
+      const errorMessage = err instanceof Error ? err.message : "Unknown error";
+      res.status(500).json({ message: `Failed to import test: ${errorMessage}` });
     }
   });
 
