@@ -45,7 +45,7 @@ export function useAuth() {
     queryKey: ["/api/me"],
     queryFn: fetchUser,
     retry: false,
-    staleTime: 1000 * 60 * 5, // 5 minutes
+    staleTime: 0, // Always fetch fresh data
   });
 
   const logoutMutation = useMutation({
