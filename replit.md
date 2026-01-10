@@ -7,7 +7,7 @@ This is a production-ready MVP for an online quiz and mock test platform. The ap
 **Core Features:**
 - Namespace-based organization for exam categories (e.g., "Deloitte NLA", "Standard Exams")
 - Mock test creation with MCQ and NAT (Numerical Answer Type) questions
-- Paid access via Razorpay payment integration
+- Paid access via Cashfree payment integration (INR only)
 - Scheduled exam system with timed exam engine
 - Basic proctoring with Page Visibility API for tab-switch detection
 - Role-based access (admin vs user)
@@ -81,8 +81,9 @@ Preferred communication style: Simple, everyday language.
 - **Required Secrets:** `SESSION_SECRET`, `ISSUER_URL` (defaults to Replit OIDC)
 
 ### Payment Processing
-- **Razorpay:** Payment gateway for mock set purchases (test mode supported)
-- **Required Secrets:** Razorpay API keys (optional - simulated if not provided)
+- **Cashfree:** Payment gateway for mock set purchases (INR currency only)
+- **Required Secrets:** `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY` (optional - simulated if not provided)
+- **Payment Flow:** Creates order via Cashfree API → User completes payment → Redirect to `/payment-callback` → Server verifies via Cashfree API
 
 ### Key NPM Packages
 - `express` - Web server framework
@@ -91,7 +92,7 @@ Preferred communication style: Simple, everyday language.
 - `wouter` - Client-side routing
 - `zod` - Runtime type validation
 - `passport` - Authentication middleware
-- `razorpay` - Payment integration
+- `cashfree-pg` - Cashfree payment gateway integration
 
 ### Development Tools
 - `tsx` - TypeScript execution for development
