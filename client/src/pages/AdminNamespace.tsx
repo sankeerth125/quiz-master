@@ -3,7 +3,7 @@ import { useMockSets, useCreateMockSet } from "@/hooks/use-mock-sets";
 import { useNamespace } from "@/hooks/use-namespaces";
 import { useState } from "react";
 import { Link } from "wouter";
-import { Plus, FileText, Clock, DollarSign } from "lucide-react";
+import { Plus, FileText, Clock, IndianRupee } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,7 +57,7 @@ export default function AdminNamespace() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label>Price ($)</Label>
+                    <Label>Price (₹ INR)</Label>
                     <Input type="number" value={form.price} onChange={e => setForm({...form, price: parseFloat(e.target.value)})} />
                   </div>
                   <div className="grid gap-2">
@@ -88,7 +88,7 @@ export default function AdminNamespace() {
               </CardHeader>
               <CardContent className="mt-auto flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {set.durationMinutes}m</span>
-                <span className="flex items-center gap-1"><DollarSign className="w-4 h-4" /> {set.price}</span>
+                <span className="flex items-center gap-1"><IndianRupee className="w-4 h-4" /> {set.price}</span>
               </CardContent>
               <CardFooter className="pt-2">
                  <Button variant="secondary" className="w-full">Manage Questions</Button>

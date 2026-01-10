@@ -77,7 +77,7 @@ export default function NamespaceDetails() {
             <CardHeader>
               <div className="flex justify-between items-start mb-2">
                  <div className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-                    {set.price === 0 ? "Free" : `$${set.price}`}
+                    {set.price === 0 ? "Free" : `₹${set.price}`}
                  </div>
               </div>
               <CardTitle className="text-xl">{set.title}</CardTitle>
@@ -113,7 +113,7 @@ export default function NamespaceDetails() {
                   disabled={isPurchasing}
                 >
                   <Lock className="w-4 h-4" />
-                  {isPurchasing ? "Processing..." : `Unlock for $${set.price}`}
+                  {isPurchasing ? "Processing..." : `Unlock for ₹${set.price}`}
                 </Button>
               ) : (
                 <Button 
