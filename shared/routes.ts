@@ -86,6 +86,22 @@ export const api = {
         200: z.custom<typeof mockSets.$inferSelect>(),
         404: errorSchemas.notFound,
       },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/mock-sets/:id',
+      input: z.object({
+        title: z.string().optional(),
+        description: z.string().optional(),
+        price: z.number().optional(),
+        durationMinutes: z.number().optional(),
+      }),
+      responses: {
+        200: z.custom<typeof mockSets.$inferSelect>(),
+        400: errorSchemas.validation,
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
     }
   },
 

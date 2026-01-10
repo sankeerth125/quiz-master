@@ -138,6 +138,44 @@ export async function registerRoutes(
     res.json(mock);
   });
 
+  // Update mock set (admin who created or master admin)
+  app.patch(api.mockSets.update.path, isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const mockId = Number(req.params.id);
+      const mock = await storage.getMockSet(mockId);
+      if (!mock) return res.status(404).json({ message: "Mock Set not found" });
+      
+      if (!canEdit(req, mock.createdBy)) {
+        return res.status(403).json({ message: "You can only edit mock tests you created" });
+      }
+      
+      const input = api.mockSets.update.input.parse(req.body);
+      
+      // Validate business rules
+      if (input.price !== undefined && input.price < 0) {
+        return res.status(400).json({ message: "Price cannot be negative" });
+      }
+      if (input.durationMinutes !== undefined && input.durationMinutes <= 0) {
+        return res.status(400).json({ message: "Duration must be greater than 0" });
+      }
+      
+      // Only allow whitelisted fields
+      const safeUpdate: { title?: string; description?: string; price?: number; durationMinutes?: number } = {};
+      if (input.title !== undefined) safeUpdate.title = input.title;
+      if (input.description !== undefined) safeUpdate.description = input.description;
+      if (input.price !== undefined) safeUpdate.price = input.price;
+      if (input.durationMinutes !== undefined) safeUpdate.durationMinutes = input.durationMinutes;
+      
+      const updated = await storage.updateMockSet(mockId, safeUpdate);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      throw err;
+    }
+  });
+
   // Delete mock set (admin who created or master admin)
   app.delete("/api/mock-sets/:id", isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
     try {

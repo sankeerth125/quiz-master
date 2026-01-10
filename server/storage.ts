@@ -31,6 +31,7 @@ export interface IStorage {
   getAllMockSets(): Promise<MockSet[]>;
   getMockSet(id: number): Promise<MockSet | undefined>;
   createMockSet(data: any): Promise<MockSet>;
+  updateMockSet(id: number, data: Partial<{title: string; description: string; price: number; durationMinutes: number}>): Promise<MockSet | undefined>;
   deleteMockSet(id: number): Promise<void>;
 
   // Questions
@@ -121,6 +122,11 @@ export class DatabaseStorage implements IStorage {
 
   async createMockSet(data: any): Promise<MockSet> {
     const [mock] = await db.insert(mockSets).values(data).returning();
+    return mock;
+  }
+
+  async updateMockSet(id: number, data: Partial<{title: string; description: string; price: number; durationMinutes: number}>): Promise<MockSet | undefined> {
+    const [mock] = await db.update(mockSets).set(data).where(eq(mockSets.id, id)).returning();
     return mock;
   }
 

@@ -98,6 +98,37 @@ export function useCreateQuestion() {
   });
 }
 
+export function useUpdateMockSet() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, ...data }: { id: number; title?: string; description?: string; price?: number; durationMinutes?: number }) => {
+      const url = buildUrl(api.mockSets.update.path, { id });
+      const res = await fetch(url, {
+        method: api.mockSets.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to update mock set");
+      }
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.mockSets.get.path, variables.id] });
+      queryClient.invalidateQueries({ queryKey: [api.mockSets.list.path] });
+      toast({ title: "Saved", description: "Mock set updated successfully." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
 export function useDeleteMockSet() {
   const queryClient = useQueryClient();
   const { toast } = useToast();

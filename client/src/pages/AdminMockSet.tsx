@@ -1,7 +1,7 @@
 import { useRoute, useLocation } from "wouter";
-import { useMockSet, useQuestions, useCreateQuestion, useDeleteMockSet, useLeaderboard } from "@/hooks/use-mock-sets";
+import { useMockSet, useQuestions, useCreateQuestion, useDeleteMockSet, useUpdateMockSet, useLeaderboard } from "@/hooks/use-mock-sets";
 import { useState } from "react";
-import { Plus, Check, ListChecks, Trash2, Trophy, Clock, Medal } from "lucide-react";
+import { Plus, Check, ListChecks, Trash2, Trophy, Clock, Medal, Settings, IndianRupee } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,8 +22,11 @@ export default function AdminMockSet() {
   const { data: questions, isLoading } = useQuestions(id);
   const { mutate: createQuestion, isPending } = useCreateQuestion();
   const { mutate: deleteMockSet, isPending: isDeleting } = useDeleteMockSet();
+  const { mutate: updateMockSet, isPending: isUpdating } = useUpdateMockSet();
   const { data: leaderboard, isLoading: isLoadingLeaderboard } = useLeaderboard(id);
   const [activeTab, setActiveTab] = useState("questions");
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ title: "", description: "", price: 0, durationMinutes: 60 });
 
   const handleDelete = () => {
     deleteMockSet(id, {
@@ -74,6 +77,84 @@ export default function AdminMockSet() {
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-3xl font-display font-bold">Manage Mock Test</h1>
           <div className="flex gap-2">
+            <Dialog open={editOpen} onOpenChange={(open) => {
+              if (!mockSet) return; // Prevent opening if data not loaded
+              setEditOpen(open);
+              if (open) {
+                setEditForm({
+                  title: mockSet.title,
+                  description: mockSet.description || "",
+                  price: mockSet.price,
+                  durationMinutes: mockSet.durationMinutes
+                });
+              }
+            }}>
+              <DialogTrigger asChild>
+                <Button variant="outline" className="gap-2" disabled={!mockSet} data-testid="button-edit-mockset">
+                  <Settings className="w-4 h-4" /> Edit Details
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Edit Mock Test</DialogTitle>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid gap-2">
+                    <Label>Title</Label>
+                    <Input 
+                      value={editForm.title} 
+                      onChange={e => setEditForm({...editForm, title: e.target.value})} 
+                      data-testid="input-edit-title"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Description</Label>
+                    <Textarea 
+                      value={editForm.description} 
+                      onChange={e => setEditForm({...editForm, description: e.target.value})} 
+                      data-testid="input-edit-description"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label className="flex items-center gap-1">
+                        <IndianRupee className="w-4 h-4" /> Price (₹ INR)
+                      </Label>
+                      <Input 
+                        type="number" 
+                        value={editForm.price} 
+                        onChange={e => setEditForm({...editForm, price: parseFloat(e.target.value) || 0})} 
+                        data-testid="input-edit-price"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label className="flex items-center gap-1">
+                        <Clock className="w-4 h-4" /> Duration (min)
+                      </Label>
+                      <Input 
+                        type="number" 
+                        value={editForm.durationMinutes} 
+                        onChange={e => setEditForm({...editForm, durationMinutes: parseInt(e.target.value) || 60})} 
+                        data-testid="input-edit-duration"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button 
+                    onClick={() => {
+                      updateMockSet({ id, ...editForm }, {
+                        onSuccess: () => setEditOpen(false)
+                      });
+                    }} 
+                    disabled={isUpdating || !editForm.title || editForm.price < 0 || editForm.durationMinutes <= 0}
+                    data-testid="button-save-edit"
+                  >
+                    {isUpdating ? "Saving..." : "Save Changes"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="gap-2 text-destructive hover:text-destructive" data-testid="button-delete-mockset">
