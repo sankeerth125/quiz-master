@@ -1,0 +1,182 @@
+Section A — Quantitative Ability (10 questions)
+If A:B = 3:5 and A + B = 64, what is A?
+A) 20 B) 24 C) 30 D) 32
+A man travels from P to Q at 60 km/h and returns at 40 km/h. What is his average speed for the round trip?
+A) 48 km/h B) 50 km/h C) 49 km/h D) 45 km/h
+A can finish a piece of work in 12 days and B in 18 days. Working together, how long will they take?
+A) 7 days B) 7.2 days C) 6 days D) 8 days
+A commodity’s price increases by 20% and then decreases by 10%. Net percent change is:
+A) 10% increase B) 8% increase C) 8% decrease D) No change
+A trader bought an article for ₹500 and sold it for ₹575. Profit percent = ?
+A) 10% B) 12% C) 15% D) 20%
+Simple interest on a sum for 3 years at 6% p.a. is ₹180. The principal is:
+A) ₹1000 B) ₹900 C) ₹1200 D) ₹1500
+Two fair dice are rolled. Probability that the sum is 7 = ?
+A) 1/3 B) 1/6 C) 1/9 D) 1/12
+If 5 men or 8 women can finish a piece of work in 24 days, in how many days will 2 men and 3 women finish it? (Assume equal work-rate per man and per woman)
+A) 40 days B) 48 days C) 30 days D) 36 days
+If the ratio of two numbers is 4:5 and their LCM is 180, their HCF is:
+A) 4 B) 5 C) 9 D) 10
+Area of a circle is 154 sq. units. Radius is (π = 22/7):
+A) 5 B) 7 C) 6 D) 4
+Section B — Logical Reasoning (12 questions)
+Series: 2, 6, 18, 54, ? → next term is:
+A) 108 B) 162 C) 216 D) 120
+If in a code LANGUAGE → KZQXGF, what is the code for WORD? (pattern: each letter -> corresponding letter backward with shift)
+A) DLFI B) DLUR C) DCUR D) DLSR
+Syllogism: Statements: (1) All X are Y. (2) Some Y are Z. Which conclusion follows?
+A) Some X are Z B) All Y are X C) Some Y are X D) No conclusion
+In a row of 10 people, A is 3rd from left and B is 5th from right. How many people are between A and B?
+A) 1 B) 2 C) 3 D) 4
+Logical puzzle: P, Q, R, S sit in a circle facing centre. P is to the immediate left of Q. R is opposite P. Who sits to the right of R?
+A) P B) Q C) S D) Cannot be determined
+If all roses are flowers, and some flowers are red, can we say some roses are red?
+A) Yes B) No C) Only if all flowers are red D) Cannot determine
+Find the odd one out: 2, 3, 5, 9, 11, 13
+A) 9 B) 5 C) 13 D) 3
+Diagrammatic/sequence: Which figure comes next? (describe simple pattern): A, B, C, ... (choose best continuation)
+A) Fig1 B) Fig2 C) Fig3 D) Fig4
+(test-taker will see images — here pick best logical option in exam)
+If TRAIN → VSCTL (each letter +2 then -? choose mapping), then CAR → ?
+A) ECT B) EAT C) DBT D) CAT
+Blood relations: Pointing to a photo, Rahul says, “This man’s daughter is the only daughter of my father.” How is the man in the photo related to Rahul?
+A) Father B) Brother C) Son D) Rahul himself
+Statement: “If it rains, then the ground will be wet.” Which is the contrapositive?
+A) If the ground is wet, it rained. B) If the ground is not wet, it did not rain. C) If it is not raining, then the ground is not wet. D) If the ground is wet, it did not rain.
+Pattern puzzle (digits): 7 14 28 56 ? (what rule?) → next:
+A) 70 B) 112 C) 84 D) 96
+Section C — Language Skills (English) (13 questions)
+Choose the correctly punctuated sentence:
+A) Lets eat, Grandma. B) Let’s eat Grandma. C) Let’s eat, Grandma. D) Lets eat Grandma.
+Choose the word closest in meaning to "abate":
+A) increase B) reduce C) commence D) accept
+Fill in the blank: She ___ to the market every Sunday.
+A) go B) goes C) went D) going
+Error spotting: "Each of the players are ready."
+A) Each B) of C) are D) No error
+Choose correct article: He is ___ honest man.
+A) a B) an C) the D) no article
+Select the best completion: "Despite ___ rain, the match continued."
+A) the B) of the C) of D) a
+Synonym of "concur":
+A) disagree B) agree C) confuse D) exclude
+Choose correct sentence:
+A) She suggested me to go. B) She suggested going. C) She suggested that I go. D) Both B and C
+Word usage: I have ___ homework to do tonight.
+A) much B) many C) a number of D) few
+Antonym of "lucid":
+A) clear B) obscure C) bright D) transparent
+Choose best replacement: "He is responsible for the mistake." → Passive is:
+A) The mistake is responsible for him. B) He was made responsible by the mistake. C) The mistake was caused by him. D) The mistake is his responsibility.
+Fill in: "If I ___ you, I would apologize."
+A) am B) were C) was D) be
+Choose correct preposition: "She is proficient ___ Python."
+A) in B) at C) on D) with
+Section D — Technical MCQs (30 questions)
+(Programming, Data Structures, DBMS, OS, Networking, OOP, Algorithms — single-best-answer)
+What is the time complexity of binary search on a sorted array of size n?
+A) O(n) B) O(log n) C) O(n log n) D) O(1)
+Which data structure uses FIFO order?
+A) Stack B) Queue C) Tree D) Graph
+In SQL, which command is used to remove all rows from a table but keep the structure?
+A) DROP TABLE B) DELETE FROM table C) TRUNCATE TABLE D) REMOVE TABLE
+Which of the following is NOT a NoSQL database?
+A) MongoDB B) Cassandra C) MySQL D) Redis
+In object-oriented programming, which concept allows using a single interface with different underlying forms?
+A) Inheritance B) Encapsulation C) Polymorphism D) Abstraction
+Which HTTP method is idempotent?
+A) POST B) GET C) PATCH D) CONNECT
+Which sorting algorithm has worst-case O(n²) and is in-place?
+A) Merge sort B) Quick sort C) Heap sort D) Bubble sort
+RAID level that provides mirroring is:
+A) RAID 0 B) RAID 1 C) RAID 5 D) RAID 6
+What does DNS stand for?
+A) Digital Name System B) Domain Number Service C) Domain Name System D) Distributed Name Server
+Which layer of OSI is responsible for routing?
+A) Transport B) Network C) Data Link D) Session
+In C, what is the output of: printf("%d", sizeof(char)); ?
+A) 1 B) 2 C) 4 D) Depends on compiler
+Which of these is a mutable data type in Python?
+A) tuple B) list C) string D) frozenset
+ACID property that ensures transactions are all-or-nothing is:
+A) Atomicity B) Consistency C) Isolation D) Durability
+Which algorithm is used to find the shortest path in a weighted graph (non-negative weights)?
+A) Kruskal B) Prim C) Dijkstra D) Bellman-Ford
+Which of the following is true about pointers in Java?
+A) Java supports explicit pointers. B) Java has pointer arithmetic. C) Java doesn't expose pointers to programmers. D) Java pointers are used for file I/O.
+What is the default port for HTTPS?
+A) 80 B) 21 C) 443 D) 8080
+Which data structure is best for implementing recursion?
+A) Queue B) Stack C) Linked list D) Heap
+In Linux, which command lists files including hidden ones?
+A) ls -a B) ls -l C) dir D) list
+Which one is used for version control?
+A) Jenkins B) Git C) Docker D) Kubernetes
+Which of the following is a linear data structure?
+A) Tree B) Graph C) Array D) Hash table
+The process of finding and fixing bugs is called:
+A) Compiling B) Debugging C) Linking D) Refactoring
+Which of these is NOT a type of machine learning?
+A) Supervised B) Unsupervised C) Reinforcement D) Deterministic
+Which protocol is used to send e-mail?
+A) FTP B) SMTP C) HTTP D) SNMP
+Which is true about RESTful APIs?
+A) REST uses SOAP envelopes. B) REST is stateful. C) REST uses HTTP verbs and stateless communication. D) REST requires XML only.
+Which complexity describes building a balanced BST by inserting n items in arbitrary order? (average)
+A) O(n log n) B) O(n²) C) O(n) D) O(log n)
+Which of the following is a cryptographic hash function?
+A) AES B) RSA C) SHA-256 D) TLS
+Which layer handles end-to-end communication?
+A) Application B) Transport C) Network D) Data Link
+What is a mutex used for?
+A) Memory allocation B) Ensuring single access to a critical section C) Sorting data D) Network routing
+Which SQL clause is used to filter groups (aggregate results)?
+A) WHERE B) GROUP BY C) HAVING D) ORDER BY
+A function that calls itself is called:
+A) Looping B) Recursion C) Iteration D) Callback
+Section E — Coding (2 live-coding problems)
+(Provide code in the language of your choice, handle edge cases, aim for efficient solutions.)
+Problem 66 (Coding — easy/medium).
+Given an array of integers, find the length of the longest subarray with sum = 0.
+Input: n (size), array elements
+Output: length (integer)
+Constraints: n ≤ 10^5, elements can be negative.
+Example:
+Input: n=8, arr = [15, -2, 2, -8, 1, 7, 10, 23]
+Output: 5 (subarray [-2,2,-8,1,7] sums to 0)
+Problem 67 (Coding — medium).
+Given a string s, return the length of the longest substring without repeating characters.
+Input: one string s (length ≤ 10^5)
+Output: integer (length)
+Example:
+Input: s = "pwwkew"
+Output: 3 (substring "wke")
+Answer key (correct options)
+Quant (1–10):
+B 2. A 3. B 4. B 5. C 6. C 7. B 8. D 9. D 10. B
+Logical (11–22):
+11. B 12. B 13. D 14. C 15. C 16. D 17. A 18. (depends — placeholder) 19. A 20. D 21. B 22. B
+English (23–35):
+23. C 24. B 25. B 26. C 27. B 28. C 29. B 30. D 31. A 32. B 33. D 34. B 35. A
+Technical (36–65):
+36. B 37. B 38. C 39. C 40. C 41. B 42. D 43. B 44. C 45. B 46. A 47. B 48. A 49. C 50. C 51. C 52. B 53. A 54. B 55. C 56. B 57. D 58. B 59. C 60. A 61. C 62. B 63. B 64. C 65. B
+Coding problems (66–67):
+Both are judged by correct outputs for hidden testcases. (I included examples above.)
+Short explanations for selected items
+A = 3/(3+5) * 64 = 3/8 * 64 = 24.
+Average speed for equal distances: harmonic mean = 2ab/(a+b) = 2×60×40/100 = 48.
+Combined rate = 1/12 + 1/18 = (3+2)/36 = 5/36 ⇒ time = 36/5 = 7.2 days.
+Net factor = 1.2 × 0.9 = 1.08 ⇒ 8% increase.
+Sums to 7 occur in 6 of 36 outcomes → 1/6.
+If numbers are 4k and 5k, LCM = 20k = 180 ⇒ k = 9 ⇒ HCF = k = 9.
+Area = πr² = 154 ⇒ r² = 154/(22/7) = 154×7/22 = 49 ⇒ r = 7.
+Logical 11: Multiplying by 3 each time → next = 54×3 = 162.
+Logical 17: 9 is not prime (others are primes) → odd one out.
+Technical 36: Binary search = O(log n).
+38: TRUNCATE removes rows but keeps table structure.
+46: sizeof(char) is 1 (standard).
+49: Dijkstra for non-negative weights.
+61: SHA-256 is a hash function.
+Coding hints / approaches:
+Problem 66: Use prefix-sum + hashmap (map sum → earliest index). O(n) time, O(n) space.
+Problem 67: Sliding window with character index map. O(n) time, O(min(n, charset)) space.
