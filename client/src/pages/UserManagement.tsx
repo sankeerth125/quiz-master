@@ -73,7 +73,17 @@ export default function UserManagement() {
     if (user.firstName) {
       return user.firstName[0].toUpperCase();
     }
+    if (user.email) {
+      return user.email[0].toUpperCase();
+    }
     return "U";
+  };
+  
+  const getDisplayName = (user: UserData) => {
+    if (user.firstName) {
+      return `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`;
+    }
+    return user.email || "User";
   };
 
   return (
@@ -103,13 +113,11 @@ export default function UserManagement() {
                     <div className="flex items-center gap-2">
                       {getRoleIcon(u.role)}
                       <span className="font-medium">
-                        {u.firstName 
-                          ? `${u.firstName}${u.lastName ? ` ${u.lastName}` : ''}` 
-                          : "User"}
+                        {getDisplayName(u)}
                       </span>
                       {getRoleBadge(u.role)}
                     </div>
-                    <p className="text-sm text-muted-foreground capitalize">{u.role}</p>
+                    {u.email && <p className="text-sm text-muted-foreground">{u.email}</p>}
                   </div>
                 </div>
 
