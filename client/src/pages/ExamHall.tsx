@@ -167,9 +167,35 @@ export default function ExamHall() {
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [attemptId, reportProctor, submitExam]);
 
-  // Fullscreen enforcement
+  // Fullscreen enforcement - with mobile fallback
+  const isFullscreenSupported = document.fullscreenEnabled || 
+    (document.documentElement as any).webkitRequestFullscreen ||
+    (document.documentElement as any).mozRequestFullScreen;
+    
   const enterFullScreen = () => {
-    document.documentElement.requestFullscreen().then(() => setIsFullScreen(true)).catch(console.error);
+    if (!isFullscreenSupported) {
+      // Mobile browsers (especially iOS) don't support fullscreen - allow exam without it
+      setIsFullScreen(true);
+      return;
+    }
+    
+    const elem = document.documentElement as any;
+    const requestFS = elem.requestFullscreen || 
+                      elem.webkitRequestFullscreen || 
+                      elem.mozRequestFullScreen ||
+                      elem.msRequestFullscreen;
+    
+    if (requestFS) {
+      requestFS.call(elem)
+        .then(() => setIsFullScreen(true))
+        .catch(() => {
+          // If fullscreen fails (user denied, not supported, etc.), allow exam anyway
+          setIsFullScreen(true);
+        });
+    } else {
+      // No fullscreen support - allow exam
+      setIsFullScreen(true);
+    }
   };
 
 
@@ -205,17 +231,18 @@ export default function ExamHall() {
   if (!isFullScreen) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="max-w-md w-full p-8 text-center space-y-6">
-          <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto text-primary">
-            <MonitorX className="w-8 h-8" />
+        <Card className="max-w-md w-full p-6 md:p-8 text-center space-y-4 md:space-y-6">
+          <div className="bg-primary/10 w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center mx-auto text-primary">
+            <MonitorX className="w-7 h-7 md:w-8 md:h-8" />
           </div>
-          <h1 className="text-2xl font-bold font-display">Exam Security Check</h1>
-          <p className="text-muted-foreground">
-            To ensure academic integrity, this exam must be taken in full-screen mode. 
-            Switching tabs or exiting full-screen will be recorded and may lead to disqualification.
+          <h1 className="text-xl md:text-2xl font-bold font-display">Ready to Start?</h1>
+          <p className="text-muted-foreground text-sm md:text-base">
+            {isFullscreenSupported 
+              ? "To ensure academic integrity, this exam will open in full-screen mode. Switching tabs will be recorded."
+              : "Switching tabs during the exam will be recorded. Stay focused to avoid warnings."}
           </p>
-          <Button size="lg" className="w-full" onClick={enterFullScreen}>
-            Enter Full Screen & Start
+          <Button size="lg" className="w-full" onClick={enterFullScreen} data-testid="button-start-exam">
+            {isFullscreenSupported ? "Enter Full Screen & Start" : "Start Exam"}
           </Button>
         </Card>
       </div>
