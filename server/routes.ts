@@ -187,6 +187,7 @@ export async function registerRoutes(
         options: z.array(z.string()).optional(),
         correctAnswer: z.string().min(1, "Correct answer is required"),
         marks: z.number().min(1).default(1),
+        negativeMarks: z.number().min(0).default(0),
         allowedLanguages: z.array(allowedLanguagesEnum).optional(),
         codeTemplate: z.record(z.string()).optional(),
         testCases: z.array(z.object({
@@ -247,6 +248,7 @@ export async function registerRoutes(
             options: q.options ?? null,
             correctAnswer: q.correctAnswer,
             marks: q.marks,
+            negativeMarks: q.negativeMarks ?? 0,
             allowedLanguages: q.allowedLanguages ?? null,
             codeTemplate: q.codeTemplate ?? null,
             testCases: q.testCases ?? null
@@ -880,12 +882,17 @@ export async function registerRoutes(
        
        let score = 0;
        let correctCount = 0;
+       let wrongCount = 0;
        
        userAnswers.forEach(ans => {
+           const q = questionsList.find(q => q.id === ans.questionId);
            if (ans.isCorrect) {
-               const q = questionsList.find(q => q.id === ans.questionId);
                score += q?.marks || 1;
                correctCount++;
+           } else if (ans.userAnswer !== null && ans.userAnswer !== undefined && ans.userAnswer !== "") {
+               // Apply negative marking only if user attempted the question with a non-empty answer
+               score -= q?.negativeMarks || 0;
+               wrongCount++;
            }
        });
 
@@ -930,6 +937,7 @@ export async function registerRoutes(
           type: q.type,
           options: q.options,
           marks: q.marks,
+          negativeMarks: q.negativeMarks || 0,
           correctAnswer: q.correctAnswer,
           userAnswer: userAns?.userAnswer || null,
           isCorrect: userAns?.isCorrect || false

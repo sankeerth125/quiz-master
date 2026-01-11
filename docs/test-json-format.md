@@ -64,7 +64,8 @@ You can create a complete test with sections and questions by uploading a single
   "questionText": "Which planet is closest to the Sun?",
   "options": ["Venus", "Mercury", "Mars", "Earth"],
   "correctAnswer": "Mercury",
-  "marks": 1
+  "marks": 1,
+  "negativeMarks": 0.25
 }
 ```
 
@@ -75,6 +76,7 @@ You can create a complete test with sections and questions by uploading a single
 | `options` | array | Yes | Array of answer choices (2-6 options) |
 | `correctAnswer` | string | Yes | Must match one of the options exactly |
 | `marks` | number | No | Points for correct answer (default: 1) |
+| `negativeMarks` | number | No | Points deducted for wrong answer (default: 0) |
 
 #### NAT (Numerical Answer Type)
 
@@ -83,7 +85,8 @@ You can create a complete test with sections and questions by uploading a single
   "type": "NAT",
   "questionText": "Calculate: 15 x 8 = ?",
   "correctAnswer": "120",
-  "marks": 2
+  "marks": 2,
+  "negativeMarks": 0
 }
 ```
 
@@ -93,6 +96,7 @@ You can create a complete test with sections and questions by uploading a single
 | `questionText` | string | Yes | The question text |
 | `correctAnswer` | string | Yes | The correct numerical answer as string |
 | `marks` | number | No | Points for correct answer (default: 1) |
+| `negativeMarks` | number | No | Points deducted for wrong answer (default: 0) |
 
 #### CODING
 
@@ -122,6 +126,7 @@ You can create a complete test with sections and questions by uploading a single
 | `questionText` | string | Yes | Problem description |
 | `correctAnswer` | string | Yes | Reference solution (for grading) |
 | `marks` | number | No | Points for correct answer (default: 1) |
+| `negativeMarks` | number | No | Points deducted for wrong answer (default: 0) |
 | `allowedLanguages` | array | No | Languages allowed: `python`, `java`, `c`, `cpp`, `javascript` |
 | `codeTemplate` | object | No | Starter code per language |
 | `testCases` | array | No | Test cases with input/expected output |
@@ -145,13 +150,15 @@ You can create a complete test with sections and questions by uploading a single
           "questionText": "What is 25% of 200?",
           "options": ["25", "50", "75", "100"],
           "correctAnswer": "50",
-          "marks": 1
+          "marks": 1,
+          "negativeMarks": 0.25
         },
         {
           "type": "NAT",
           "questionText": "If a train travels 120 km in 2 hours, what is its speed in km/h?",
           "correctAnswer": "60",
-          "marks": 2
+          "marks": 2,
+          "negativeMarks": 0.5
         }
       ]
     },
@@ -165,7 +172,8 @@ You can create a complete test with sections and questions by uploading a single
           "questionText": "Complete the series: 2, 4, 8, 16, ?",
           "options": ["24", "32", "28", "30"],
           "correctAnswer": "32",
-          "marks": 1
+          "marks": 1,
+          "negativeMarks": 0.33
         }
       ]
     },

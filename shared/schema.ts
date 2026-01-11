@@ -44,6 +44,7 @@ export const questions = pgTable("questions", {
   options: jsonb("options"), // Array of strings for MCQ, null for NAT/CODING
   correctAnswer: text("correct_answer").notNull(), // Store as string even for NAT
   marks: integer("marks").default(1).notNull(),
+  negativeMarks: real("negative_marks").default(0), // Marks deducted for wrong answer
   // Coding question specific fields
   codeTemplate: jsonb("code_template"), // { java: "...", python: "...", etc }
   testCases: jsonb("test_cases"), // [{ input: "...", expectedOutput: "..." }]
