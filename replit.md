@@ -81,9 +81,9 @@ Preferred communication style: Simple, everyday language.
 - **Required Secrets:** `SESSION_SECRET`, `ISSUER_URL` (defaults to Replit OIDC)
 
 ### Payment Processing
-- **Cashfree:** Payment gateway for mock set purchases (INR currency only)
-- **Required Secrets:** `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY` (optional - simulated if not provided)
-- **Payment Flow:** Creates order via Cashfree API → User completes payment → Redirect to `/payment-callback` → Server verifies via Cashfree API
+- **Razorpay:** Payment gateway for mock set purchases (INR currency only)
+- **Required Secrets:** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`
+- **Payment Flow:** Creates order via Razorpay Orders API → Razorpay Checkout popup opens → User completes payment → Server verifies signature → Purchase recorded
 
 ### Key NPM Packages
 - `express` - Web server framework
@@ -92,7 +92,7 @@ Preferred communication style: Simple, everyday language.
 - `wouter` - Client-side routing
 - `zod` - Runtime type validation
 - `passport` - Authentication middleware
-- `cashfree-pg` - Cashfree payment gateway integration
+- `razorpay` - Razorpay payment gateway integration
 
 ### Development Tools
 - `tsx` - TypeScript execution for development

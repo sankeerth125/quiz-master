@@ -15,7 +15,7 @@ export function usePurchases() {
 
 declare global {
   interface Window {
-    Cashfree: any;
+    Razorpay: any;
   }
 }
 
@@ -39,7 +39,6 @@ export function usePurchaseMockSet() {
       
       const orderData = await res.json();
 
-      // Free purchase - verify immediately
       if (orderData.orderId.startsWith("free_") || orderData.orderId.startsWith("order_sim_")) {
         const verifyRes = await fetch(api.payments.verify.path, {
           method: api.payments.verify.method,
@@ -55,54 +54,59 @@ export function usePurchaseMockSet() {
         return await verifyRes.json();
       }
 
-      // Cashfree payment flow
       return new Promise((resolve, reject) => {
-        if (!window.Cashfree) {
-          reject(new Error("Cashfree SDK not loaded. Please refresh the page."));
+        if (!window.Razorpay) {
+          reject(new Error("Razorpay SDK not loaded. Please refresh the page."));
           return;
         }
 
-        const cashfree = window.Cashfree({
-          mode: import.meta.env.PROD ? "production" : "sandbox"
-        });
-
-        const checkoutOptions = {
-          paymentSessionId: orderData.paymentSessionId,
-          redirectTarget: "_modal"
-        };
-
-        cashfree.checkout(checkoutOptions).then(async (result: any) => {
-          if (result.error) {
-            reject(new Error(result.error.message || "Payment failed"));
-            return;
-          }
-          
-          if (result.redirect) {
-            return;
-          }
-          
-          if (result.paymentDetails) {
+        const options = {
+          key: orderData.keyId,
+          amount: orderData.amount,
+          currency: orderData.currency,
+          name: "Quiz Master",
+          description: "Mock Test Purchase",
+          order_id: orderData.orderId,
+          handler: async function (response: any) {
             try {
               const verifyRes = await fetch(api.payments.verify.path, {
                 method: api.payments.verify.method,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   orderId: orderData.orderId,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpaySignature: response.razorpay_signature,
                   mockSetId
                 }),
                 credentials: "include",
               });
 
-              if (!verifyRes.ok) throw new Error("Payment verification failed");
+              if (!verifyRes.ok) {
+                reject(new Error("Payment verification failed"));
+                return;
+              }
               const verifyResult = await verifyRes.json();
               resolve(verifyResult);
             } catch (err) {
               reject(err);
             }
+          },
+          modal: {
+            ondismiss: function () {
+              reject(new Error("Payment cancelled"));
+            }
+          },
+          theme: {
+            color: "#6366f1"
           }
-        }).catch((err: any) => {
-          reject(new Error(err.message || "Payment failed"));
+        };
+
+        const razorpay = new window.Razorpay(options);
+        razorpay.on("payment.failed", function (response: any) {
+          reject(new Error(response.error.description || "Payment failed"));
         });
+        razorpay.open();
       });
     },
     onSuccess: () => {

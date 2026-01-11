@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import crypto from "crypto";
+import Razorpay from "razorpay";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { isAuthenticated } from "./replit_integrations/auth";
 import { seed } from "./seed";
@@ -557,95 +558,68 @@ export async function registerRoutes(
     }
   });
 
-  // === Payments (Cashfree) ===
-  const cashfreeConfigured = process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY;
-  const cashfreeBaseUrl = process.env.NODE_ENV === 'production' 
-    ? 'https://api.cashfree.com/pg' 
-    : 'https://sandbox.cashfree.com/pg';
+  // === Payments (Razorpay) ===
+  const razorpayConfigured = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET;
+  const razorpay = razorpayConfigured ? new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET
+  }) : null;
 
   app.post(api.payments.createOrder.path, isAuthenticated, ensureUser, async (req: any, res) => {
     const { mockSetId } = req.body;
     const mock = await storage.getMockSet(mockSetId);
     if (!mock) return res.status(404).json({ message: "Mock not found" });
 
-    // Check if already purchased
     const existing = await storage.getPurchase(req.localUser.id, mockSetId);
     if (existing) return res.status(400).json({ message: "Already purchased" });
 
     const amount = mock.price;
     const currency = "INR";
 
-    // Allow admin/masterAdmin to bypass payment (free purchase)
     if (amount === 0 || req.localUser.role === 'admin' || req.localUser.role === 'masterAdmin') {
       return res.json({
         orderId: "free_" + Date.now(),
         amount: 0,
         currency,
-        paymentSessionId: null
+        keyId: null
       });
     }
 
     try {
-      if (cashfreeConfigured) {
-        const orderId = `order_${Date.now()}_${mockSetId}`;
-        const returnUrl = `${req.protocol}://${req.get('host')}/payment-callback?order_id={order_id}&mockSetId=${mockSetId}`;
-        
-        const response = await fetch(`${cashfreeBaseUrl}/orders`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-client-id': process.env.CASHFREE_APP_ID!,
-            'x-client-secret': process.env.CASHFREE_SECRET_KEY!,
-            'x-api-version': '2023-08-01'
-          },
-          body: JSON.stringify({
-            order_amount: amount,
-            order_currency: currency,
-            order_id: orderId,
-            customer_details: {
-              customer_id: req.localUser.id,
-              customer_email: req.localUser.email || "customer@example.com",
-              customer_phone: "9999999999"
-            },
-            order_meta: {
-              return_url: returnUrl
-            }
-          })
+      if (razorpayConfigured && razorpay) {
+        const order = await razorpay.orders.create({
+          amount: Math.round(amount * 100),
+          currency,
+          receipt: `mock_${mockSetId}_${Date.now()}`,
+          notes: {
+            mockSetId: mockSetId.toString(),
+            userId: req.localUser.id
+          }
         });
         
-        if (!response.ok) {
-          const errorData = await response.json();
-          console.error("Cashfree create order error:", errorData);
-          throw new Error("Failed to create order");
-        }
-        
-        const orderData = await response.json();
-        
         res.json({
-          orderId: orderData.order_id,
-          amount: orderData.order_amount,
-          currency: orderData.order_currency,
-          paymentSessionId: orderData.payment_session_id
+          orderId: order.id,
+          amount: order.amount,
+          currency: order.currency,
+          keyId: process.env.RAZORPAY_KEY_ID
         });
       } else {
-        // Simulation mode
         res.json({
           orderId: "order_sim_" + Date.now(),
-          amount,
+          amount: Math.round(amount * 100),
           currency,
-          paymentSessionId: "sim_session_" + Date.now()
+          keyId: null
         });
       }
     } catch (error) {
-      console.error("Cashfree Error:", error);
+      console.error("Razorpay Error:", error);
       res.status(500).json({ message: "Payment initialization failed" });
     }
   });
 
   app.post(api.payments.verify.path, isAuthenticated, ensureUser, async (req: any, res) => {
-    const { orderId, mockSetId } = req.body;
+    const { orderId, mockSetId, razorpayPaymentId, razorpayOrderId, razorpaySignature } = req.body;
     
-    // In simulation mode or free mock
     if (orderId.startsWith("free_") || orderId.startsWith("order_sim_")) {
        const purchase = await storage.createPurchase({
         userId: req.localUser.id,
@@ -657,48 +631,33 @@ export async function registerRoutes(
       return res.json({ success: true, purchaseId: purchase.id });
     }
 
-    // Verify payment with Cashfree
-    if (cashfreeConfigured) {
+    if (razorpayConfigured) {
       try {
-        const response = await fetch(`${cashfreeBaseUrl}/orders/${orderId}/payments`, {
-          method: 'GET',
-          headers: {
-            'x-client-id': process.env.CASHFREE_APP_ID!,
-            'x-client-secret': process.env.CASHFREE_SECRET_KEY!,
-            'x-api-version': '2023-08-01'
-          }
+        const body = razorpayOrderId + "|" + razorpayPaymentId;
+        const expectedSignature = crypto
+          .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+          .update(body)
+          .digest("hex");
+        
+        if (expectedSignature !== razorpaySignature) {
+          return res.status(400).json({ message: "Payment verification failed - invalid signature" });
+        }
+        
+        const mock = await storage.getMockSet(mockSetId);
+        const purchase = await storage.createPurchase({
+          userId: req.localUser.id,
+          mockSetId,
+          paymentId: razorpayPaymentId,
+          orderId: razorpayOrderId,
+          amount: mock!.price
         });
-        
-        if (!response.ok) {
-          throw new Error("Failed to verify payment");
-        }
-        
-        const payments = await response.json();
-        
-        // Find successful payment
-        const successfulPayment = Array.isArray(payments) 
-          ? payments.find((p: any) => p.payment_status === "SUCCESS")
-          : null;
-        
-        if (successfulPayment) {
-          const mock = await storage.getMockSet(mockSetId);
-          const purchase = await storage.createPurchase({
-            userId: req.localUser.id,
-            mockSetId,
-            paymentId: successfulPayment.cf_payment_id?.toString(),
-            orderId,
-            amount: mock!.price
-          });
-          res.json({ success: true, purchaseId: purchase.id });
-        } else {
-          res.status(400).json({ message: "Payment not successful" });
-        }
+        res.json({ success: true, purchaseId: purchase.id });
       } catch (error) {
-        console.error("Cashfree verification error:", error);
+        console.error("Razorpay verification error:", error);
         res.status(500).json({ message: "Payment verification failed" });
       }
     } else {
-       res.status(500).json({ message: "Cashfree not configured" });
+       res.status(500).json({ message: "Razorpay not configured" });
     }
   });
 
