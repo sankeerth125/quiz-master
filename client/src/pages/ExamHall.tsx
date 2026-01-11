@@ -285,23 +285,29 @@ export default function ExamHall() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      {/* Header */}
-      <header className="h-14 md:h-16 border-b flex items-center justify-between px-3 md:px-6 bg-card gap-2">
-        <div className="font-display font-bold text-base md:text-xl truncate">Quiz Exam</div>
-        <div className="flex items-center gap-2 md:gap-6">
-          <div className={`flex items-center gap-1 md:gap-2 font-mono font-bold text-base md:text-xl ${timeLeft < 300 ? 'text-red-500 animate-pulse' : 'text-primary'}`}>
-            <Clock className="w-4 h-4 md:w-5 md:h-5" />
+      {/* Sticky Header - Always visible */}
+      <header className="sticky top-0 z-50 h-12 md:h-14 border-b flex items-center justify-between px-3 md:px-6 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 gap-2">
+        <div className="flex items-center gap-2">
+          <div className="text-xs md:text-sm text-muted-foreground font-medium">
+            Q {globalQIndex + 1}/{questions.length}
+          </div>
+        </div>
+        <div className="flex items-center gap-3 md:gap-6">
+          <div className={`flex items-center gap-1.5 font-mono font-bold text-lg md:text-xl ${timeLeft < 300 ? 'text-red-500 animate-pulse' : 'text-primary'}`}>
+            <Clock className="w-4 h-4" />
             {formatTime(timeLeft)}
           </div>
-          <Button variant="destructive" size="sm" className="text-xs md:text-sm" onClick={() => submitExam(attemptId)} data-testid="button-submit-exam">Submit</Button>
+          <Button variant="destructive" size="sm" className="h-8 text-xs px-3" onClick={() => submitExam(attemptId)} data-testid="button-submit-exam">
+            Submit
+          </Button>
         </div>
       </header>
 
-      {/* Section Tabs */}
+      {/* Section Tabs - Sticky on mobile */}
       {questionsBySection.length > 1 && (
-        <div className="border-b bg-muted/30">
+        <div className="sticky top-12 md:top-14 z-40 border-b bg-background/95 backdrop-blur">
           <ScrollArea className="w-full">
-            <div className="flex items-center px-2 md:px-4 py-2 gap-1">
+            <div className="flex items-center px-2 md:px-4 py-1.5 gap-1.5">
               {questionsBySection.map((section, idx) => {
                 const stats = getSectionStats(section.questions);
                 const isActive = safeCurrentSectionIndex === idx;
@@ -314,16 +320,16 @@ export default function ExamHall() {
                     }}
                     data-testid={`tab-section-${idx}`}
                     className={`
-                      flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all
+                      flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs md:text-sm font-medium whitespace-nowrap transition-all
                       ${isActive 
                         ? "bg-primary text-primary-foreground shadow-sm" 
-                        : "bg-background hover:bg-muted border"
+                        : "bg-muted/50 hover:bg-muted text-muted-foreground"
                       }
                     `}
                   >
-                    <span className="truncate max-w-[120px] md:max-w-none">{section.name}</span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${
-                      isActive ? "bg-primary-foreground/20" : "bg-muted"
+                    <span className="truncate max-w-[80px] md:max-w-none">{section.name}</span>
+                    <span className={`text-[10px] md:text-xs px-1.5 py-0.5 rounded-full font-bold ${
+                      isActive ? "bg-primary-foreground/20" : "bg-background"
                     }`}>
                       {stats.answered}/{stats.total}
                     </span>
@@ -336,44 +342,52 @@ export default function ExamHall() {
         </div>
       )}
 
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden pb-20 lg:pb-0">
         {/* Main Question Area */}
-        <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-          <div className="max-w-3xl mx-auto space-y-6 md:space-y-8">
-             <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="text-sm font-medium text-muted-foreground">
-                  Question {currentQIndexInSection + 1} of {currentSectionQuestions.length}
-                  <span className="hidden md:inline text-muted-foreground/60"> (Overall: {globalQIndex + 1}/{questions.length})</span>
-                </div>
-                <div className="bg-secondary px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider">
-                  {currentQ.type} {currentQ.marks ? `• ${currentQ.marks} marks` : "• +4 / -1"}
-                </div>
+        <main className="flex-1 p-3 md:p-8 overflow-y-auto">
+          <div className="max-w-3xl mx-auto space-y-4 md:space-y-6">
+             {/* Question Type Badge */}
+             <div className="flex items-center justify-between">
+                <span className="bg-secondary px-2.5 py-1 rounded-full text-[10px] md:text-xs font-semibold uppercase tracking-wider">
+                  {currentQ.type} {currentQ.marks ? `• ${currentQ.marks}m` : ""}
+                </span>
+                <span className="text-xs text-muted-foreground md:hidden">
+                  {currentSection?.name}
+                </span>
              </div>
 
-             <div className="text-lg md:text-2xl font-medium leading-relaxed">
+             {/* Question Text */}
+             <div className="text-base md:text-xl font-medium leading-relaxed whitespace-pre-wrap">
                {currentQ.questionText}
              </div>
 
-             <div className="pt-2 md:pt-4">
+             {/* Answer Options */}
+             <div className="pt-1 md:pt-4">
                {currentQ.type === "MCQ" ? (
-                 <RadioGroup value={answers[currentQ.id] || ""} onValueChange={handleAnswer} className="grid grid-cols-1 gap-3 md:gap-4">
+                 <RadioGroup value={answers[currentQ.id] || ""} onValueChange={handleAnswer} className="grid grid-cols-1 gap-2 md:gap-3">
                    {currentQ.options.map((opt: string, idx: number) => (
-                     <div key={idx} className={`flex items-center space-x-3 border p-3 md:p-4 rounded-xl transition-all ${
-                       answers[currentQ.id] === opt ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"
-                     }`}>
-                       <RadioGroupItem value={opt} id={`opt-${idx}`} data-testid={`radio-option-${idx}`} />
-                       <Label htmlFor={`opt-${idx}`} className="flex-1 cursor-pointer font-medium text-sm md:text-base">{opt}</Label>
-                       <div className="text-xs font-bold text-muted-foreground bg-muted w-6 h-6 flex items-center justify-center rounded">
+                     <label 
+                       key={idx} 
+                       htmlFor={`opt-${idx}`}
+                       className={`flex items-start gap-3 border p-3 md:p-4 rounded-xl transition-all cursor-pointer active:scale-[0.99] ${
+                         answers[currentQ.id] === opt 
+                           ? "border-primary bg-primary/5 ring-2 ring-primary shadow-sm" 
+                           : "hover:bg-muted/50 active:bg-muted"
+                       }`}
+                     >
+                       <div className="flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-lg bg-muted text-xs md:text-sm font-bold shrink-0 mt-0.5">
                          {String.fromCharCode(65 + idx)}
                        </div>
-                     </div>
+                       <span className="flex-1 text-sm md:text-base leading-relaxed pt-1">{opt}</span>
+                       <RadioGroupItem value={opt} id={`opt-${idx}`} data-testid={`radio-option-${idx}`} className="mt-1.5" />
+                     </label>
                    ))}
                  </RadioGroup>
                ) : currentQ.type === "CODING" ? (
-                 <div className="space-y-4">
-                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                 <div className="space-y-3">
+                   <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
                      <Code className="w-4 h-4" />
-                     Write your solution below and run tests to verify
+                     Write your solution and run tests
                    </div>
                    <CodeEditor
                      questionId={currentQ.id}
@@ -389,57 +403,66 @@ export default function ExamHall() {
                    />
                  </div>
                ) : (
-                 <div className="space-y-4">
-                   <Label>Your Answer:</Label>
+                 <div className="space-y-3">
+                   <Label className="text-sm font-medium">Enter your numerical answer:</Label>
                    <Input 
                      type="number" 
-                     placeholder="Enter numerical value..." 
+                     inputMode="decimal"
+                     placeholder="Type answer here..." 
                      value={answers[currentQ.id] || ""} 
                      onChange={(e) => handleAnswer(e.target.value)}
-                     className="text-base md:text-lg p-4 md:p-6 max-w-xs"
+                     className="text-lg h-14 max-w-[200px] font-mono"
                      data-testid="input-nat-answer"
                    />
                  </div>
                )}
              </div>
 
-             {/* Mobile Question Palette */}
+             {/* Mobile Question Palette - Compact Grid */}
              <div className="lg:hidden pt-4 border-t">
-               <div className="flex items-center gap-2 mb-3 font-bold text-sm">
-                 <LayoutGrid className="w-4 h-4" /> {currentSection?.name || "Questions"}
+               <div className="flex items-center justify-between mb-2">
+                 <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                   <LayoutGrid className="w-3.5 h-3.5" /> Jump to question
+                 </span>
+                 <span className="text-[10px] text-muted-foreground">
+                   <span className="inline-block w-2 h-2 rounded-full bg-primary mr-1" /> = answered
+                 </span>
                </div>
-               <div className="flex flex-wrap gap-2">
-                 {currentSectionQuestions.map((q: any, idx: number) => {
-                   const isAnswered = q.type === "CODING" ? !!codeAnswers[q.id]?.code : !!answers[q.id];
-                   const isCurrent = safeCurrentQIndexInSection === idx;
-                   const isCoding = q.type === "CODING";
-                   return (
-                     <button
-                       key={q.id}
-                       onClick={() => setCurrentQIndexInSection(idx)}
-                       data-testid={`button-question-mobile-${idx}`}
-                       className={`
-                         w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs transition-all
-                         ${isCurrent ? "ring-2 ring-primary ring-offset-1" : ""}
-                         ${isAnswered 
-                            ? "bg-primary text-primary-foreground" 
-                            : isCoding
-                              ? "bg-green-100 dark:bg-green-900/30 border-green-200 border text-green-700 dark:text-green-400"
-                              : "bg-white dark:bg-muted border text-muted-foreground"
-                         }
-                       `}
-                     >
-                       {isCoding ? <Code className="w-3 h-3" /> : idx + 1}
-                     </button>
-                   );
-                 })}
-               </div>
+               <ScrollArea className="w-full pb-2">
+                 <div className="flex gap-1.5">
+                   {currentSectionQuestions.map((q: any, idx: number) => {
+                     const isAnswered = q.type === "CODING" ? !!codeAnswers[q.id]?.code : !!answers[q.id];
+                     const isCurrent = safeCurrentQIndexInSection === idx;
+                     const isCoding = q.type === "CODING";
+                     return (
+                       <button
+                         key={q.id}
+                         onClick={() => setCurrentQIndexInSection(idx)}
+                         data-testid={`button-question-mobile-${idx}`}
+                         className={`
+                           w-9 h-9 shrink-0 rounded-lg flex items-center justify-center font-bold text-xs transition-all
+                           ${isCurrent ? "ring-2 ring-primary scale-105" : ""}
+                           ${isAnswered 
+                              ? "bg-primary text-primary-foreground" 
+                              : isCoding
+                                ? "bg-green-100 dark:bg-green-900/30 border-green-300 dark:border-green-700 border text-green-700 dark:text-green-400"
+                                : "bg-muted/50 border text-muted-foreground"
+                           }
+                         `}
+                       >
+                         {isCoding ? <Code className="w-3.5 h-3.5" /> : idx + 1}
+                       </button>
+                     );
+                   })}
+                 </div>
+                 <ScrollBar orientation="horizontal" />
+               </ScrollArea>
              </div>
 
-             <div className="flex justify-between pt-6 md:pt-12">
+             {/* Desktop Navigation Buttons */}
+             <div className="hidden lg:flex justify-between pt-8">
                <Button 
                  variant="outline" 
-                 size="sm"
                  onClick={goToPrevQuestion}
                  disabled={isFirstQuestion}
                  data-testid="button-prev-question"
@@ -447,7 +470,6 @@ export default function ExamHall() {
                  <ChevronLeft className="w-4 h-4 mr-1" /> Previous
                </Button>
                <Button 
-                 size="sm"
                  onClick={goToNextQuestion}
                  disabled={isLastQuestion}
                  data-testid="button-next-question"
@@ -537,22 +559,57 @@ export default function ExamHall() {
         </aside>
       </div>
 
+      {/* Mobile Fixed Bottom Navigation */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-card/95 backdrop-blur border-t safe-area-inset-bottom">
+        <div className="flex items-center justify-between px-3 py-2 gap-2">
+          <Button 
+            variant="outline" 
+            size="sm"
+            className="flex-1 h-11"
+            onClick={goToPrevQuestion}
+            disabled={isFirstQuestion}
+            data-testid="button-prev-question-mobile"
+          >
+            <ChevronLeft className="w-4 h-4 mr-1" /> Prev
+          </Button>
+          
+          <div className="flex flex-col items-center justify-center px-2">
+            <span className="text-xs text-muted-foreground">Question</span>
+            <span className="text-sm font-bold">{safeCurrentQIndexInSection + 1}/{currentSectionQuestions.length}</span>
+          </div>
+          
+          <Button 
+            size="sm"
+            className="flex-1 h-11"
+            onClick={goToNextQuestion}
+            disabled={isLastQuestion}
+            data-testid="button-next-question-mobile"
+          >
+            Next <ChevronRight className="w-4 h-4 ml-1" />
+          </Button>
+        </div>
+      </div>
+
       {/* Proctor Warning Modal */}
       <Dialog open={showWarning} onOpenChange={setShowWarning}>
-        <DialogContent className="border-red-500/20">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <AlertTriangle className="w-5 h-5" /> Warning Issued
-            </DialogTitle>
-            <DialogDescription>
-              Tab switching is not allowed. This incident has been recorded.
-              <div className="mt-2 font-bold text-foreground">
-                Warning {warningCount} of 3
+        <DialogContent className="border-red-500/20 max-w-sm mx-4">
+          <DialogHeader className="text-center">
+            <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-2">
+              <AlertTriangle className="w-6 h-6 text-red-600" />
+            </div>
+            <DialogTitle className="text-red-600 text-center">Warning!</DialogTitle>
+            <DialogDescription className="text-center">
+              Tab switching is not allowed during the exam.
+              <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
+                <div className="text-2xl font-bold text-red-600">{warningCount}/3</div>
+                <div className="text-xs text-muted-foreground">warnings received</div>
               </div>
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="destructive" onClick={() => setShowWarning(false)}>I Understand</Button>
+          <DialogFooter className="sm:justify-center">
+            <Button variant="destructive" className="w-full sm:w-auto" onClick={() => setShowWarning(false)}>
+              I Understand
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

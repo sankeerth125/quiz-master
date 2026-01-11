@@ -37,29 +37,29 @@ export default function Dashboard() {
       </div>
 
       {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 md:gap-6">
         <Card className="bg-gradient-to-br from-indigo-500 to-primary text-primary-foreground border-none shadow-lg">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-medium opacity-90">Upcoming Exams</CardTitle>
+          <CardHeader className="pb-1 md:pb-2 px-3 md:px-6 pt-3 md:pt-6">
+            <CardTitle className="text-xs md:text-lg font-medium opacity-90">Upcoming</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="text-4xl font-bold font-display">{upcomingSchedules.length}</div>
+          <CardContent className="px-3 md:px-6 pb-3 md:pb-6">
+            <div className="text-2xl md:text-4xl font-bold font-display">{upcomingSchedules.length}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-medium text-muted-foreground">Completed Tests</CardTitle>
+          <CardHeader className="pb-1 md:pb-2 px-3 md:px-6 pt-3 md:pt-6">
+            <CardTitle className="text-xs md:text-lg font-medium text-muted-foreground">Completed</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="text-4xl font-bold font-display text-foreground">{completedCount}</div>
+          <CardContent className="px-3 md:px-6 pb-3 md:pb-6">
+            <div className="text-2xl md:text-4xl font-bold font-display text-foreground">{completedCount}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-medium text-muted-foreground">Average Score</CardTitle>
+          <CardHeader className="pb-1 md:pb-2 px-3 md:px-6 pt-3 md:pt-6">
+            <CardTitle className="text-xs md:text-lg font-medium text-muted-foreground">Avg Score</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="text-4xl font-bold font-display text-foreground">{averageScore}%</div>
+          <CardContent className="px-3 md:px-6 pb-3 md:pb-6">
+            <div className="text-2xl md:text-4xl font-bold font-display text-foreground">{averageScore}%</div>
           </CardContent>
         </Card>
       </div>

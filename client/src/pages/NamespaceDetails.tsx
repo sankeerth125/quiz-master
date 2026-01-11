@@ -198,28 +198,25 @@ export default function NamespaceDetails() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
         {mockSets?.map((set) => (
           <Card key={set.id} className="flex flex-col h-full border-border/50 hover:shadow-lg transition-all duration-300">
-            <CardHeader>
-              <div className="flex justify-between items-start mb-2">
-                 <div className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+            <CardHeader className="pb-2 md:pb-4">
+              <div className="flex justify-between items-start gap-2 mb-1">
+                 <div className="bg-primary/10 text-primary px-2.5 py-0.5 rounded-full text-xs font-bold">
                     {set.price === 0 ? "Free" : `₹${set.price}`}
                  </div>
+                 <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                   <Clock className="w-3.5 h-3.5" />
+                   {set.durationMinutes}m
+                 </div>
               </div>
-              <CardTitle className="text-xl">{set.title}</CardTitle>
-              <CardDescription className="line-clamp-2 mt-2">{set.description}</CardDescription>
+              <CardTitle className="text-lg md:text-xl leading-tight">{set.title}</CardTitle>
+              <CardDescription className="line-clamp-2 mt-1 text-xs md:text-sm">{set.description}</CardDescription>
             </CardHeader>
-            <CardContent className="flex-1">
-              <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                <div className="flex items-center gap-1">
-                  <Clock className="w-4 h-4" />
-                  {set.durationMinutes} mins
-                </div>
-                {/* Add question count if available */}
-              </div>
+            <CardContent className="flex-1 py-0 md:py-2">
             </CardContent>
-            <CardFooter className="pt-4 border-t bg-muted/20 flex-col gap-2">
+            <CardFooter className="pt-3 md:pt-4 border-t bg-muted/20 flex-col gap-2">
               {isAdmin && (
                 <Button 
                   variant="outline" 
