@@ -698,8 +698,9 @@ export async function registerRoutes(
         return res.status(400).json({ message: "mockSetId and scheduledAt are required" });
       }
       
-      // Verify purchase (admins bypass)
-      if (req.localUser.role !== 'admin') {
+      // Verify purchase (admins and masterAdmin bypass payment)
+      const isAdmin = req.localUser.role === 'admin' || req.localUser.role === 'masterAdmin';
+      if (!isAdmin) {
         const purchase = await storage.getPurchase(req.localUser.id, mockSetId);
         if (!purchase) {
           const mock = await storage.getMockSet(mockSetId);
