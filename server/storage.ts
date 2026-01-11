@@ -49,6 +49,7 @@ export interface IStorage {
   // Questions
   getQuestions(mockSetId: number): Promise<Question[]>;
   createQuestion(data: InsertQuestion): Promise<Question>;
+  bulkUpdateQuestionMarks(mockSetId: number, updates: { marks?: number; negativeMarks?: number }): Promise<number>;
 
   // Purchases
   createPurchase(data: any): Promise<Purchase>;
@@ -211,6 +212,20 @@ export class DatabaseStorage implements IStorage {
   async createQuestion(data: InsertQuestion): Promise<Question> {
     const [q] = await db.insert(questions).values(data).returning();
     return q;
+  }
+
+  async bulkUpdateQuestionMarks(mockSetId: number, updates: { marks?: number; negativeMarks?: number }): Promise<number> {
+    const updateData: any = {};
+    if (updates.marks !== undefined) updateData.marks = updates.marks;
+    if (updates.negativeMarks !== undefined) updateData.negativeMarks = updates.negativeMarks;
+    
+    if (Object.keys(updateData).length === 0) return 0;
+    
+    const result = await db.update(questions)
+      .set(updateData)
+      .where(eq(questions.mockSetId, mockSetId))
+      .returning();
+    return result.length;
   }
 
   // Purchases

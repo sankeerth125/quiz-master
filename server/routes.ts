@@ -444,6 +444,28 @@ export async function registerRoutes(
     }
   });
 
+  // Bulk update question marks
+  app.patch("/api/mock-sets/:mockSetId/questions/bulk-update", isAuthenticated, ensureUser, ensureAdmin, async (req: any, res) => {
+    try {
+      const mockSetId = Number(req.params.mockSetId);
+      const { marks, negativeMarks } = req.body;
+      
+      if (marks === undefined && negativeMarks === undefined) {
+        return res.status(400).json({ message: "Must provide marks or negativeMarks to update" });
+      }
+      
+      const updates: { marks?: number; negativeMarks?: number } = {};
+      if (marks !== undefined) updates.marks = Number(marks);
+      if (negativeMarks !== undefined) updates.negativeMarks = Number(negativeMarks);
+      
+      const count = await storage.bulkUpdateQuestionMarks(mockSetId, updates);
+      res.json({ updated: count, message: `Updated ${count} questions` });
+    } catch (err) {
+      console.error("Bulk update error:", err);
+      res.status(500).json({ message: "Failed to update questions" });
+    }
+  });
+
   // === Code Execution (using Piston API) ===
   const pistonLanguageMap: Record<string, { language: string; version: string }> = {
     java: { language: "java", version: "15.0.2" },

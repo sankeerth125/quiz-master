@@ -98,6 +98,35 @@ export function useCreateQuestion() {
   });
 }
 
+export function useBulkUpdateQuestionMarks() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ mockSetId, marks, negativeMarks }: { mockSetId: number; marks?: number; negativeMarks?: number }) => {
+      const res = await fetch(`/api/mock-sets/${mockSetId}/questions/bulk-update`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ marks, negativeMarks }),
+        credentials: "include",
+      });
+      
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to update questions");
+      }
+      return res.json();
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.questions.list.path, variables.mockSetId] });
+      toast({ title: "Success", description: data.message || "Questions updated successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+}
+
 export function useUpdateMockSet() {
   const queryClient = useQueryClient();
   const { toast } = useToast();

@@ -1,9 +1,9 @@
 import { useRoute, useLocation } from "wouter";
-import { useMockSet, useQuestions, useCreateQuestion, useDeleteMockSet, useUpdateMockSet, useLeaderboard } from "@/hooks/use-mock-sets";
+import { useMockSet, useQuestions, useCreateQuestion, useDeleteMockSet, useUpdateMockSet, useLeaderboard, useBulkUpdateQuestionMarks } from "@/hooks/use-mock-sets";
 import { useSections, useCreateSection, useDeleteSection } from "@/hooks/use-sections";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Check, ListChecks, Trash2, Trophy, Clock, Medal, Settings, IndianRupee, Code, Brain, Calculator, Layers } from "lucide-react";
+import { Plus, Check, ListChecks, Trash2, Trophy, Clock, Medal, Settings, IndianRupee, Code, Brain, Calculator, Layers, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,10 +30,16 @@ export default function AdminMockSet() {
   const { mutate: updateMockSet, isPending: isUpdating } = useUpdateMockSet();
   const { mutate: createSection, isPending: isCreatingSection } = useCreateSection();
   const { mutate: deleteSection, isPending: isDeletingSection } = useDeleteSection();
+  const { mutate: bulkUpdateMarks, isPending: isBulkUpdating } = useBulkUpdateQuestionMarks();
   const { data: leaderboard, isLoading: isLoadingLeaderboard } = useLeaderboard(id);
   const [activeTab, setActiveTab] = useState("questions");
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ title: "", description: "", price: 0, durationMinutes: 60 });
+  
+  // Bulk update state
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkMarks, setBulkMarks] = useState<number | undefined>(undefined);
+  const [bulkNegativeMarks, setBulkNegativeMarks] = useState<number | undefined>(undefined);
   
   // Section creation state
   const [sectionOpen, setSectionOpen] = useState(false);
@@ -587,6 +593,82 @@ export default function AdminMockSet() {
         </TabsContent>
 
         <TabsContent value="questions" className="space-y-4">
+          {questions && questions.length > 0 && (
+            <div className="flex justify-end mb-4">
+              <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="gap-2" data-testid="button-bulk-update">
+                    <Wand2 className="w-4 h-4" /> Bulk Update Marks
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Bulk Update All Questions</DialogTitle>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <p className="text-sm text-muted-foreground">
+                      Update marks for all {questions.length} questions at once. Leave a field empty to keep current values.
+                    </p>
+                    <div className="grid gap-2">
+                      <Label>Set Marks for All Questions</Label>
+                      <Input 
+                        type="number" 
+                        min={1}
+                        placeholder="e.g. 1, 2, 4"
+                        value={bulkMarks ?? ""} 
+                        onChange={e => setBulkMarks(e.target.value ? parseInt(e.target.value) : undefined)} 
+                        data-testid="input-bulk-marks"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>Set Negative Marks for All Questions</Label>
+                      <Input 
+                        type="number" 
+                        step="0.25"
+                        min={0}
+                        placeholder="e.g. 0.25, 0.5, 1"
+                        value={bulkNegativeMarks ?? ""} 
+                        onChange={e => setBulkNegativeMarks(e.target.value ? parseFloat(e.target.value) : undefined)} 
+                        data-testid="input-bulk-negative-marks"
+                      />
+                      <p className="text-xs text-muted-foreground">Deducted only for wrong answers, not skipped questions</p>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        setBulkOpen(false);
+                        setBulkMarks(undefined);
+                        setBulkNegativeMarks(undefined);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button 
+                      onClick={() => {
+                        bulkUpdateMarks({ 
+                          mockSetId: id, 
+                          marks: bulkMarks, 
+                          negativeMarks: bulkNegativeMarks 
+                        }, {
+                          onSuccess: () => {
+                            setBulkOpen(false);
+                            setBulkMarks(undefined);
+                            setBulkNegativeMarks(undefined);
+                          }
+                        });
+                      }} 
+                      disabled={isBulkUpdating || (bulkMarks === undefined && bulkNegativeMarks === undefined)}
+                      data-testid="button-apply-bulk-update"
+                    >
+                      {isBulkUpdating ? "Updating..." : "Apply to All Questions"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          )}
           {isLoading ? (
             <div>Loading questions...</div>
           ) : questions?.map((q, idx) => {
