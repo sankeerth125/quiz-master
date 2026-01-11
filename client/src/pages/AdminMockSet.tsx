@@ -60,6 +60,7 @@ export default function AdminMockSet() {
   const [options, setOptions] = useState<string[]>(["", "", "", ""]);
   const [correct, setCorrect] = useState("");
   const [marks, setMarks] = useState(1);
+  const [negativeMarks, setNegativeMarks] = useState(0);
   const [sectionId, setSectionId] = useState<number | null>(null);
   
   // Coding question state
@@ -115,6 +116,7 @@ export default function AdminMockSet() {
       options: qType === "MCQ" ? options : null,
       correctAnswer: qType === "CODING" ? "CODE_EXECUTION" : correct,
       marks,
+      negativeMarks,
       ...(qType === "CODING" ? {
         codeTemplate,
         testCases,
@@ -127,6 +129,7 @@ export default function AdminMockSet() {
         setOptions(["", "", "", ""]);
         setCorrect("");
         setSectionId(null);
+        setNegativeMarks(0);
         setTestCases([{input: "", expectedOutput: ""}]);
       }
     });
@@ -417,13 +420,30 @@ export default function AdminMockSet() {
                     </div>
                   </TabsContent>
 
-                  <div className="space-y-2">
-                    <Label>Marks</Label>
-                    <Input 
-                      type="number" 
-                      value={marks} 
-                      onChange={e => setMarks(parseInt(e.target.value))} 
-                    />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Marks</Label>
+                      <Input 
+                        type="number" 
+                        value={marks} 
+                        onChange={e => setMarks(parseInt(e.target.value) || 1)} 
+                        min={1}
+                        data-testid="input-question-marks"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Negative Marks</Label>
+                      <Input 
+                        type="number" 
+                        step="0.25"
+                        value={negativeMarks} 
+                        onChange={e => setNegativeMarks(parseFloat(e.target.value) || 0)} 
+                        min={0}
+                        placeholder="e.g. 0.25"
+                        data-testid="input-question-negative-marks"
+                      />
+                      <p className="text-xs text-muted-foreground">Deducted for wrong answers only</p>
+                    </div>
                   </div>
                 </div>
               </Tabs>
@@ -590,6 +610,9 @@ export default function AdminMockSet() {
                        "bg-primary/10 text-primary"
                      }`}>
                        {q.type === "CODING" ? <><Code className="w-3 h-3 inline mr-1" />Coding</> : q.type} • {q.marks} Marks
+                       {q.negativeMarks && q.negativeMarks > 0 && (
+                         <span className="text-destructive ml-1">(-{q.negativeMarks})</span>
+                       )}
                      </div>
                    </div>
                 </div>
